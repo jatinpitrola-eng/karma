@@ -1,12 +1,38 @@
 // KARMA AI — server-side helper around z-ai-web-dev-sdk (LLM + TTS + ASR).
 // Backend only — never import this from client components.
+//
+// Config resolution (serverless-friendly):
+//   1. ZAI_CONFIG_JSON env var — {"baseUrl":"…","apiKey":"…"} (set this on
+//      Vercel to enable AI there; keeps secrets OUT of the repo)
+//   2. The SDK's own file lookup (.z-ai-config in cwd / home / /etc)
 import type { ChatMessage } from "@/lib/ai-types";
 
-let zaiPromise: Promise<Awaited<ReturnType<typeof import("z-ai-web-dev-sdk").default.create>>> | null = null;
+type ZaiConfig = { baseUrl: string; apiKey: string; chatId?: string; userId?: string; token?: string };
+type ZaiClient = Awaited<ReturnType<typeof import("z-ai-web-dev-sdk").default.create>>;
+
+let zaiPromise: Promise<ZaiClient> | null = null;
 
 export async function getZAI() {
   if (!zaiPromise) {
-    zaiPromise = import("z-ai-web-dev-sdk").then((m) => m.default.create());
+    zaiPromise = (async () => {
+      const raw = process.env.ZAI_CONFIG_JSON;
+      if (raw) {
+        try {
+          const cfg = JSON.parse(raw) as ZaiConfig;
+          if (cfg?.baseUrl && cfg?.apiKey) {
+            const mod = await import("z-ai-web-dev-sdk");
+            // the class exposes only a private ctor in its d.ts — cast through unknown
+            const ZaiCtor = mod.default as unknown as new (config: ZaiConfig) => ZaiClient;
+            return new ZaiCtor(cfg);
+          }
+        } catch {
+          console.error("ZAI_CONFIG_JSON invalid — falling back to file config");
+        }
+      }
+      // default: SDK file lookup (sandbox / self-hosted with .z-ai-config present)
+      const mod = await import("z-ai-web-dev-sdk");
+      return mod.default.create() as Promise<ZaiClient>;
+    })();
   }
   return zaiPromise;
 }
