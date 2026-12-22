@@ -99,12 +99,30 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     }
   }
 
+  // KarmaCoins refund on cancel (redeemed coins go back, earned coins are pulled back)
+  if (order.coinsUsed > 0 || order.coinsEarned > 0) {
+    const owner = await db.user.findUnique({ where: { id: order.userId }, select: { coins: true } });
+    if (owner) {
+      await db.user.update({
+        where: { id: order.userId },
+        data: { coins: Math.max(0, owner.coins + order.coinsUsed - order.coinsEarned) },
+      });
+    }
+  }
+
   const updated = await db.order.update({
     where: { id },
     data: {
       status: "CANCELLED",
-      paymentStatus: order.paymentMethod === "UPI" ? "PAID" : "CANCELLED",
-      events: { create: { status: "CANCELLED", note: "Order cancelled" } },
+      paymentStatus: order.paymentStatus === "PAID" ? "PAID" : "CANCELLED",
+      events: {
+        create: {
+          status: "CANCELLED",
+          note: order.paymentStatus === "PAID"
+            ? `Order cancelled · refund to source (demo) · ref ${order.paymentRef ?? "—"}`
+            : "Order cancelled",
+        },
+      },
     },
   });
 

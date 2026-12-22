@@ -303,7 +303,24 @@ async function main() {
     });
   }
 
-  // 8. Welcome notifications (only if the user has none — avoids dupes on re-run)
+  // 8. Coupons (upsert — safe on re-run)
+  const coupons = [
+    { code: "DEMO10", title: "10% off on any order", type: "PERCENT", value: 10, minOrder: 0 },
+    { code: "SAVE100", title: "Flat ₹100 off on orders above ₹999", type: "FLAT", value: 100, minOrder: 999 },
+    { code: "FREESHIP", title: "Free delivery on orders above ₹499", type: "FREESHIP", value: 0, minOrder: 499 },
+    { code: "KARMA20", title: "20% off on orders above ₹1999", type: "PERCENT", value: 20, minOrder: 1999 },
+  ];
+  for (const c of coupons) {
+    await db.coupon.upsert({ where: { code: c.code }, create: c, update: {} });
+  }
+
+  // 9. KarmaCoins wallet — starter balance for the demo customer (idempotent)
+  const coinUser = await db.user.findUnique({ where: { phone: "9000000001" } });
+  if (coinUser && coinUser.coins === 0) {
+    await db.user.update({ where: { id: coinUser.id }, data: { coins: 250 } });
+  }
+
+  // 10. Welcome notifications (only if the user has none — avoids dupes on re-run)
   const welcome: [string, string, string, string][] = [
     ["9000000001", "Welcome to KARMA! 🎉", "India's Auto Parts Marketplace. Find parts for your bike & car from verified retailers.", "PROMO"],
     ["9876543210", "Welcome to KARMA Seller Hub", "Manage your products and orders from the seller portal.", "RETAILER"],

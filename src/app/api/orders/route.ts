@@ -4,6 +4,7 @@ import { getSessionUser } from "@/lib/session";
 import { clearCartCookie, parseCart } from "@/lib/cart-cookie";
 import { notify } from "@/lib/notify";
 import { maybeAutoAdvance } from "@/lib/tracking";
+import { couponDiscount, coinsRedeemable, coinsEarn } from "@/lib/coins";
 
 // GET /api/orders — my orders
 export async function GET(req: NextRequest) {
@@ -52,14 +53,16 @@ export async function GET(req: NextRequest) {
 }
 
 // POST /api/orders — place order from cart
-// body: { addressId? , address?: {name,phone,pincode,line,city,state}, paymentMethod: "COD"|"UPI", couponCode? }
+// body: { addressId?, address?, paymentMethod: "COD"|"UPI"|"CARD"|"NETBANKING",
+//         couponCode?, useCoins? }
 export async function POST(req: NextRequest) {
   const user = await getSessionUser(req);
   if (!user) return NextResponse.json({ ok: false, error: "NOT_LOGGED_IN" }, { status: 401 });
 
   try {
     const body = await req.json();
-    const paymentMethod = body.paymentMethod === "UPI" ? "UPI" : "COD";
+    const ONLINE = new Set(["UPI", "CARD", "NETBANKING"]);
+    const paymentMethod = ONLINE.has(body.paymentMethod) ? body.paymentMethod : "COD";
 
     // Cart source: signed cart cookie (serverless-safe). Legacy DB rows are
     // still honoured if the cookie is absent (seeded demo carts).
@@ -107,14 +110,40 @@ export async function POST(req: NextRequest) {
 
     // Totals
     const itemsTotal = cartItems.reduce((s, i) => s + i.product.price * i.qty, 0);
-    const deliveryFee = itemsTotal >= 999 ? 0 : 49;
+    let deliveryFee = itemsTotal >= 999 ? 0 : 49;
+
+    // Coupon — DB-backed (seeded), with legacy hard-coded DEMO10 fallback
     let discount = 0;
     let couponCode: string | null = null;
-    if (body.couponCode && String(body.couponCode).toUpperCase() === "DEMO10") {
-      couponCode = "DEMO10";
-      discount = Math.round(itemsTotal * 0.1);
+    const requestedCode = body.couponCode ? String(body.couponCode).trim().toUpperCase() : "";
+    if (requestedCode) {
+      const c = await db.coupon.findUnique({ where: { code: requestedCode } });
+      if (c && c.active) {
+        const d = couponDiscount(c, itemsTotal, deliveryFee);
+        if (d) {
+          couponCode = c.code;
+          discount = d.discount;
+          if (d.freeShip) deliveryFee = 0;
+          await db.coupon.update({ where: { id: c.id }, data: { usedCount: { increment: 1 } } });
+        }
+      } else if (requestedCode === "DEMO10") {
+        couponCode = "DEMO10";
+        discount = Math.round(itemsTotal * 0.1);
+      }
     }
-    const total = itemsTotal + deliveryFee - discount;
+
+    // KarmaCoins — redeem up to 20% of items value (1 coin = ₹1)
+    const me = await db.user.findUnique({ where: { id: user.id }, select: { coins: true } });
+    const coinsUsed = body.useCoins && me ? coinsRedeemable(me.coins, itemsTotal) : 0;
+    if (coinsUsed > 0 && discount > 0) {
+      // keep the combined discount sane: never below ₹1 of items value
+      const maxOff = Math.max(0, itemsTotal - 1);
+      const over = discount + coinsUsed - maxOff;
+      if (over > 0) discount = Math.max(0, discount - over);
+    }
+
+    const total = Math.max(1, itemsTotal + deliveryFee - discount - coinsUsed);
+    const earn = coinsEarn(total);
 
     // Order code
     const seq = (await db.order.count()) + 1;
@@ -129,9 +158,11 @@ export async function POST(req: NextRequest) {
         deliveryFee,
         discount,
         couponCode,
+        coinsUsed,
+        coinsEarned: earn,
         total,
         paymentMethod,
-        paymentStatus: paymentMethod === "UPI" ? "PAID" : "PENDING",
+        paymentStatus: "PENDING",
         status: "PLACED",
         items: {
           create: cartItems.map((i) => ({
@@ -147,6 +178,28 @@ export async function POST(req: NextRequest) {
       },
       include: { items: true },
     });
+
+    // Online payment: create a KARMA Pay payment record (PENDING until the
+    // gateway page confirms). COD: stays pending until delivery.
+    if (ONLINE.has(paymentMethod)) {
+      await db.payment.create({
+        data: {
+          orderId: order.id,
+          ref: `PAY-${Date.now().toString(36).toUpperCase()}${Math.floor(Math.random() * 90 + 10)}`,
+          method: paymentMethod,
+          amount: total,
+          status: "PENDING",
+        },
+      });
+    }
+
+    // KarmaCoins ledger: deduct redeemed, add earned
+    if (coinsUsed > 0 || earn > 0) {
+      await db.user.update({
+        where: { id: user.id },
+        data: { coins: (me?.coins ?? 0) - coinsUsed + earn },
+      });
+    }
 
     // Decrement stock
     for (const i of cartItems) {
@@ -182,12 +235,22 @@ export async function POST(req: NextRequest) {
     await notify({
       userId: user.id,
       title: `Order ${code} placed`,
-      body: "We have received your order. You will get updates at every step.",
+      body:
+        coinsUsed > 0
+          ? `You redeemed ${coinsUsed} KarmaCoins and earned ${earn} more.`
+          : "We have received your order. You will get updates at every step.",
       type: "ORDER",
       link: `/orders/${order.id}`,
     });
 
-    const res = NextResponse.json({ ok: true, orderId: order.id, code });
+    const res = NextResponse.json({
+      ok: true,
+      orderId: order.id,
+      code,
+      needsPayment: ONLINE.has(paymentMethod),
+      coinsUsed,
+      coinsEarned: earn,
+    });
     clearCartCookie(res);
     return res;
   } catch (e) {

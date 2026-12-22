@@ -65,6 +65,22 @@ export default function AccountPage() {
         )}
       </div>
 
+      {/* KarmaCoins wallet */}
+      {me && (me as { coins?: number }).coins !== undefined && (
+        <div className="karma-band flex items-center gap-3.5 rounded-md p-4 shadow-fk">
+          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-black/40 ring-1 ring-[#C9A227]/80">
+            <span className="text-base font-extrabold text-[#F4D774]">₹</span>
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-white/60">KarmaCoins</p>
+            <p className="text-lg font-extrabold text-white">
+              {(me as { coins?: number }).coins ?? 0} <span className="text-xs font-medium text-[#F4D774]">coins</span>
+            </p>
+            <p className="text-[10px] text-white/70">{t("account.coinsSub")}</p>
+          </div>
+        </div>
+      )}
+
       {/* menu */}
       <div className="overflow-hidden rounded-md bg-card shadow-fk">
         <div className="divide-y">

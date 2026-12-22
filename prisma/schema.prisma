@@ -19,6 +19,7 @@ model User {
   phone        String         @unique
   name         String?
   role         String         @default("CUSTOMER") // CUSTOMER | RETAILER | ADMIN
+  coins        Int            @default(0) // KarmaCoins — 1 coin = ₹1, earn 2% of order value
   sessions     Session[]
   addresses    Address[]
   orders       Order[]
@@ -154,12 +155,17 @@ model Order {
   deliveryFee   Int         @default(0)
   discount      Int         @default(0)
   couponCode    String?
+  coinsUsed     Int         @default(0) // KarmaCoins redeemed on this order
+  coinsEarned   Int         @default(0) // KarmaCoins earned from this order
   total         Int
-  paymentMethod String      @default("COD") // COD | UPI
+  paymentMethod String      @default("COD") // COD | UPI | CARD | NETBANKING
   paymentStatus String      @default("PENDING") // PENDING | PAID
+  paymentRef    String?     // gateway reference (PAY-XXXX) once paid
   status        String      @default("PLACED") // PLACED | CONFIRMED | PACKED | SHIPPED | DELIVERED | CANCELLED
   items         OrderItem[]
   events        OrderEvent[]
+  payments      Payment[]
+  returns       ReturnRequest[]
   createdAt     DateTime    @default(now())
   updatedAt     DateTime    @updatedAt
 }
@@ -209,5 +215,55 @@ model Notification {
   type      String   @default("INFO") // ORDER | RETAILER | ADMIN | PROMO | INFO
   link      String   @default("")
   read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
+
+// KARMA Pay — demo payment gateway records (UPI / Card / NetBanking)
+model Payment {
+  id        String   @id @default(cuid())
+  orderId   String
+  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  ref       String   @unique // PAY-XXXXXX — gateway reference
+  method    String // UPI | CARD | NETBANKING
+  amount    Int
+  status    String   @default("PENDING") // PENDING | PAID | FAILED
+  detail    String   @default("") // masked instrument e.g. "UPI: name@bank" / "Card **** 4242"
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// Coupons — validated at cart/checkout, managed in seed (admin editable later)
+model Coupon {
+  id        String   @id @default(cuid())
+  code      String   @unique
+  title     String
+  type      String // PERCENT | FLAT | FREESHIP
+  value     Int // percent or flat INR
+  minOrder  Int      @default(0)
+  active    Boolean  @default(true)
+  usedCount Int      @default(0)
+  createdAt DateTime @default(now())
+}
+
+// Return / replacement requests (7-day window after delivery)
+model ReturnRequest {
+  id         String   @id @default(cuid())
+  orderId    String
+  order      Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  userId     String
+  type       String // RETURN | REPLACE
+  reason     String
+  status     String   @default("OPEN") // OPEN | APPROVED | REJECTED
+  resolution String   @default("")
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}
+
+// Admin action trail (who did what in the admin panel)
+model AdminAudit {
+  id        String   @id @default(cuid())
+  actor     String // admin phone
+  action    String // PARTY_ADD | PARTY_EDIT | PARTY_REMOVE | PRODUCT_ADD | PRODUCT_REMOVE | RETURN_UPDATE | ORDER_STATUS
+  detail    String   @default("")
   createdAt DateTime @default(now())
 }

@@ -2,15 +2,18 @@
 import { use, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronLeft, MapPin, Ban, Truck } from "lucide-react";
+import { ChevronLeft, MapPin, Ban, Truck, Coins, Printer, Undo2, Wallet } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 import { formatINR, formatDate, parseImages } from "@/lib/format";
 import { PartImg } from "@/components/product/part-img";
 import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { StatusBadge, OrderTimeline } from "@/components/product/status-badge";
 import { TrackProgress } from "@/components/product/track-progress";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
+import { cn } from "@/lib/utils";
 
 type Order = {
   id: string;
@@ -21,8 +24,11 @@ type Order = {
   deliveryFee: number;
   discount: number;
   couponCode: string | null;
+  coinsUsed: number;
+  coinsEarned: number;
   paymentMethod: string;
   paymentStatus: string;
+  paymentRef?: string | null;
   createdAt: string;
   address: { name: string; phone: string; pincode: string; line: string; city: string; state?: string } | null;
   items: { id: string; name: string; image: string; price: number; qty: number; storeName?: string | null }[];
@@ -35,6 +41,12 @@ export default function OrderDetailPage({ params }: { params: Promise<{ id: stri
   const router = useRouter();
   const [order, setOrder] = useState<Order | null>(null);
   const [missing, setMissing] = useState(false);
+  // return request state
+  const [retOpen, setRetOpen] = useState(false);
+  const [retType, setRetType] = useState<"RETURN" | "REPLACE">("REPLACE");
+  const [retReason, setRetReason] = useState("");
+  const [retExisting, setRetExisting] = useState<{ id: string; status: string; type: string } | null>(null);
+  const [retBusy, setRetBusy] = useState(false);
 
   const load = useCallback(() => {
     fetch(`/api/orders/${id}`, { cache: "no-store" })
@@ -61,6 +73,38 @@ export default function OrderDetailPage({ params }: { params: Promise<{ id: stri
   }, [id]);
 
   useEffect(load, [load]);
+
+  // fetch any existing return request for this order (owner only)
+  useEffect(() => {
+    fetch("/api/returns", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        const mine = (d?.returns ?? []).find((x: { orderCode: string }) => order?.code && x.orderCode === order.code);
+        if (mine) setRetExisting({ id: mine.id, status: mine.status, type: mine.type });
+      })
+      .catch(() => {});
+  }, [order?.code]);
+
+  const submitReturn = async () => {
+    setRetBusy(true);
+    try {
+      const res = await fetch("/api/returns", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ orderId: id, type: retType, reason: retReason }),
+      });
+      const data = await res.json();
+      if (data.ok) {
+        setRetExisting({ id: data.request.id, status: "OPEN", type: retType });
+        setRetOpen(false);
+        import("sonner").then(({ toast }) => toast.success(t("returns.submitted")));
+      } else {
+        import("sonner").then(({ toast }) => toast.error(t("common.error")));
+      }
+    } finally {
+      setRetBusy(false);
+    }
+  };
 
   const cancelOrder = async () => {
     const res = await fetch(`/api/orders/${id}`, { method: "PATCH" });
@@ -139,16 +183,98 @@ export default function OrderDetailPage({ params }: { params: Promise<{ id: stri
               <span className="font-medium">−{formatINR(order.discount)}</span>
             </div>
           )}
+          {order.coinsUsed > 0 && (
+            <div className="flex justify-between text-[#C9A227]">
+              <span className="flex items-center gap-1">
+                <Coins className="h-3.5 w-3.5" /> {t("checkout.coinsApplied")}
+              </span>
+              <span className="font-medium">−{formatINR(order.coinsUsed)}</span>
+            </div>
+          )}
           <div className="flex justify-between border-t pt-2 text-base font-bold">
             <span>{t("cart.grandTotal")}</span>
             <span>{formatINR(order.total)}</span>
           </div>
           <p className="pt-1 text-[11px] text-muted-foreground">
             {t("orders.paymentMethod")}: <span className="font-semibold text-foreground">{order.paymentMethod}</span>
-            {order.paymentMethod === "COD" && order.paymentStatus !== "PAID" ? ` (${t("checkout.codDesc")})` : ""}
+            {order.paymentStatus === "PAID" ? (
+              <span className="text-green-700"> · ✓ {t("invoice.paid")}{order.paymentRef ? ` · ${order.paymentRef}` : ""}</span>
+            ) : order.paymentMethod !== "COD" ? (
+              <span className="font-semibold text-amber-700"> · {t("pay.pendingLabel")}</span>
+            ) : (
+              <span> ({t("checkout.codDesc")})</span>
+            )}
           </p>
+          {order.coinsUsed > 0 && (
+            <p className="text-[11px] text-muted-foreground">
+              {t("orders.coinsNote", { used: order.coinsUsed, earned: order.coinsEarned })}
+            </p>
+          )}
         </div>
       </section>
+
+      {/* actions — pay now / invoice / return */}
+      <div className="grid grid-cols-2 gap-2.5">
+        {order.paymentMethod !== "COD" && order.paymentStatus !== "PAID" && order.status !== "CANCELLED" && (
+          <Button
+            className="col-span-2 h-11 gap-1.5 bg-fk-blue font-bold text-white hover:bg-fk-blue-dark"
+            onClick={() => router.push(`/pay/${order.id}`)}
+          >
+            <Wallet className="h-4 w-4" /> {t("pay.payNowTitle")}
+          </Button>
+        )}
+        <Button variant="outline" className="h-11 gap-1.5 font-bold" onClick={() => router.push(`/orders/${order.id}/invoice`)}>
+          <Printer className="h-4 w-4" /> {t("invoice.print")}
+        </Button>
+        {order.status === "DELIVERED" && (
+          retExisting ? (
+            <div className="flex h-11 items-center justify-center gap-1.5 rounded-md border border-amber-200 bg-amber-50 text-xs font-bold text-amber-700">
+              <Undo2 className="h-4 w-4" />
+              {t("returns.requestStatus", { type: retExisting.type, status: retExisting.status })}
+            </div>
+          ) : (
+            <Button variant="outline" className="h-11 gap-1.5 font-bold" onClick={() => setRetOpen(true)}>
+              <Undo2 className="h-4 w-4" /> {t("returns.request")}
+            </Button>
+          )
+        )}
+      </div>
+
+      {/* return / replacement dialog */}
+      <Dialog open={retOpen} onOpenChange={setRetOpen}>
+        <DialogContent className="max-w-sm rounded-2xl">
+          <DialogHeader>
+            <DialogTitle>{t("returns.dialogTitle")}</DialogTitle>
+            <DialogDescription className="text-xs">{t("returns.dialogSub")}</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3.5">
+            <div className="grid grid-cols-2 gap-2.5">
+              {(["REPLACE", "RETURN"] as const).map((tp) => (
+                <button
+                  key={tp}
+                  onClick={() => setRetType(tp)}
+                  className={cn(
+                    "rounded-lg border p-3 text-xs font-bold transition-colors",
+                    retType === tp ? "border-primary bg-secondary" : "hover:bg-muted/60"
+                  )}
+                >
+                  {tp === "REPLACE" ? t("returns.replace") : t("returns.return")}
+                </button>
+              ))}
+            </div>
+            <Textarea
+              value={retReason}
+              onChange={(e) => setRetReason(e.target.value)}
+              placeholder={t("returns.reasonPlaceholder")}
+              rows={3}
+            />
+            <Button className="h-11 w-full font-bold" disabled={retBusy || retReason.trim().length < 5} onClick={submitReturn}>
+              {retBusy ? t("common.loading") : t("returns.submit")}
+            </Button>
+            <p className="text-center text-[10px] text-muted-foreground">{t("returns.policyNote")}</p>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       {/* live tracking — KARMA Express */}
       <section className="karma-band relative overflow-hidden rounded-md p-4">

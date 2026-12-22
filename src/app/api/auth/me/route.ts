@@ -11,8 +11,9 @@ export async function GET(req: NextRequest) {
       where: { userId: s.user.id },
       _sum: { qty: true },
     });
+    const u = await db.user.findUnique({ where: { id: s.user.id }, select: { coins: true } });
     return NextResponse.json({
-      user: s.user,
+      user: { ...s.user, coins: u?.coins ?? 0 },
       retailer: s.retailer,
       cartCount: cartCount._sum.qty ?? 0,
     });
