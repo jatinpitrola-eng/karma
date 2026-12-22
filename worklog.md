@@ -226,3 +226,27 @@ Work Log:
 
 Stage Summary:
 - v3.0.1 live on https://karmav1.vercel.app (production, GitHub-linked auto-deploy on every push to main). GitHub main = 0c6010a. Only remaining gap: AI chat/call on Vercel idle until ZAI_CONFIG_JSON is set (one env var + redeploy); preview link has AI working today. Demo accounts unchanged (Admin 9999999999 · Retailers 9876543210/9876543211/9876543212/9111100002 · Customer 9000000001 · OTP 1234 · /admin unlisted).
+
+---
+Task ID: 11
+Agent: main (Super Z)
+Task: KARMA v4.0 — top-13 feature upgrade (payment gateway, admin panel + API security, coins, coupons, invoice, returns) + full check + deploy
+
+Work Log:
+- Audit sweep first: all 14 pages + 5 public APIs 200; found coupon only hard-coded DEMO10, UPI marked PAID with no gateway flow/records, no invoice/returns/coins. These became the fix list.
+- Schema v4 (prisma push): User.coins; Order.paymentRef/coinsUsed/coinsEarned; new models Payment (gateway records), Coupon (DB-backed offers), ReturnRequest (7-day return/replace), AdminAudit (admin action trail).
+- F1 KARMA Pay gateway: /pay/[id] demo gateway (UPI VPA / Card w/ formatting+validation / NetBanking bank grid), processing animation, POST /api/payments/confirm (owner-only) → Payment PAID + order.paymentRef PAY-XXXX + notification. Checkout now offers COD/UPI/Card/NetBanking; online orders redirect to gateway; order detail has Pay Now.
+- F2 admin API + security: requireAdmin() gate on all /api/admin/*, rateLimit() on OTP + admin mutations, AdminAudit trail (PARTY_ADD/EDIT/REMOVE, PRODUCT_ADD/EDIT/REMOVE, RETURN_UPDATE), admin stats extended (pendingPayments, openReturns). Verified live: unauthenticated admin API calls → 403.
+- F3-F5 admin panel rebuild: Parties tab (Add Party dialog with business/owner/phone/city/category chips → creates RETAILER user + APPROVED retailer; Edit; Delete = block + deactivate products; Restore), Products tab (Add Product for any party, Edit price/stock/part, Delete w/ order-history-safe soft delete), Returns tab (approve/reject → notifies customer), Audit Log tab; dashboard shows 9 stat cards incl. pending payments + returns. Party live-add tested in UI (Desai Spare House Surat, toast + list + audit row).
+- F6 KarmaCoins: earn floor(total/50) coins on order, redeem up to 20% of items (1 coin = ₹1), checkout toggle + account wallet card (karma-band), cancel order refunds coins (net of earned). E2E math verified: 250 − 250 + 552 = 552.
+- F7 coupons hub: DB Coupons (DEMO10 10%, SAVE100 flat₹100@999, FREESHIP@499, KARMA20 20%@1999), GET /api/coupons hub + apply-from-list + POST /api/coupon validation w/ min-order errors; FREESHIP waives delivery.
+- F8 address book already existed (verified E2E); F9 printable invoice /orders/[id]/invoice (INV-2026-xxxx, karma-band letterhead, item table, coupon/coin lines, payment ref, print button); F10 returns flow (owner POST on DELIVERED only, open-request guard, admin approve/reject + notifications, PLACED order correctly rejected NOT_DELIVERED); F11 search suggest verified in header; F12 notifications extended (payment received, return requested → admin, return decision → user).
+- i18n: +95 keys × EN/HI/GU (scripts/add-i18n-v4.py); GU verified live in admin (pure Gujarati tabs/labels).
+- Bugs caught & fixed during 30-min check: prisma single-field inc+dec conflict in coins ledger; $transaction used-before-declaration (retailers POST); returns GET orderCode mapping; /api/orders/[id] cancel paymentStatus logic (PAID refund note) + coins refund; admin page never-type; verify-otp now returns coins.
+- Deploy gotcha caught: make-seed-module.py reads public/karma-seed.db (NOT db/custom.db) — first v4 deploy shipped stale bundle → /api/coupons 500 live; fixed by cp db/custom.db → public/karma-seed.db + regen (bundle 253KB w/ new tables) → redeploy. Lesson: always copy snapshot before regenerating.
+- E2E (local + live): login→cart→order(coupon+coins)→payment confirm→PAID+ref; admin parties/products/returns/audit; browser: checkout 4-method UI + coupon hub + coins toggle, KARMA Pay card flow (ORD-2026-1006 PAID PAY-MXYBIRND41), invoice render, admin dashboard 9 stats + live "Replacement requested" notification, GU admin.
+- Deploys: 5fcad6a (v4.0) dpl_GUoMeA READY; d2f200a (bundle fix) dpl_GVPBfo READY; 185885e (coins in verify-otp) dpl_FqxN1y READY. Live verified: coupons API, coupon validation, admin guards 403, full live order flow (NETBANKING+DEMO10+coins → PAID PAY-MXYBVMU491), sw karma-v6, all routes 200.
+
+Stage Summary:
+- v4.0 live on https://karmav1.vercel.app — 13 features: ①KARMA Pay gateway ②admin API+security (gate+rate-limit+audit) ③party add/edit/remove ④product add/edit/remove ⑤order mgmt+9-stat dashboard ⑥KarmaCoins wallet ⑦coupons hub ⑧address book ⑨printable invoice ⑩return/replace ⑪search suggest ⑫notifications polish ⑬full audit+bug removal (7 fixes).
+- GitHub main = 185885e (v4.0). Demo: Admin 9999999999 · Customer 9000000001 (250 coins) · OTP 1234 · Coupons DEMO10/SAVE100/FREESHIP/KARMA20 · AI on Vercel still needs ZAI_CONFIG_JSON env (preview link has AI working).
