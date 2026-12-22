@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { getSessionUser } from "@/lib/session";
 import { notify } from "@/lib/notify";
+import { maybeAutoAdvance } from "@/lib/tracking";
 
 // Parse the order's address snapshot (legacy orders may hold empty/invalid JSON)
 function parseAddressSnapshot(json: string) {
@@ -38,29 +39,36 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   });
   if (!order) return NextResponse.json({ order: null }, { status: 404 });
 
+  // KARMA Express simulation: advance in-flight orders as time passes (best-effort)
+  const advanced = (await maybeAutoAdvance(order)) ?? order;
+  const events = advanced.status !== order.status
+    ? await db.orderEvent.findMany({ where: { orderId: id }, orderBy: { createdAt: "asc" } })
+    : order.events;
+  const current = { ...order, status: advanced.status, events };
+
   // Attach seller store names to each line item (OrderItem keeps retailerId snapshot)
-  const retailerIds = [...new Set(order.items.map((i) => i.retailerId).filter((x): x is string => !!x))];
+  const retailerIds = [...new Set(current.items.map((i) => i.retailerId).filter((x): x is string => !!x))];
   const retailers = retailerIds.length
     ? await db.retailer.findMany({ where: { id: { in: retailerIds } }, select: { id: true, businessName: true, city: true } })
     : [];
   const storeById = new Map(retailers.map((r) => [r.id, r]));
-  const itemsWithStore = order.items.map((i) => ({
+  const itemsWithStore = current.items.map((i) => ({
     ...i,
     storeName: i.retailerId ? storeById.get(i.retailerId)?.businessName ?? null : null,
   }));
 
-  const isOwner = order.userId === user.id;
+  const isOwner = current.userId === user.id;
   const isAdmin = user.role === "ADMIN";
   let isSelling = false;
   if (user.role === "RETAILER") {
     const myRetailer = await db.retailer.findUnique({ where: { userId: user.id } });
-    isSelling = !!myRetailer && order.items.some((i) => i.retailerId === myRetailer.id);
+    isSelling = !!myRetailer && current.items.some((i) => i.retailerId === myRetailer.id);
   }
   if (!isOwner && !isAdmin && !isSelling) {
     return NextResponse.json({ order: null }, { status: 403 });
   }
   return NextResponse.json({
-    order: { ...order, items: itemsWithStore, address: parseAddressSnapshot(order.addressJson) },
+    order: { ...current, items: itemsWithStore, address: parseAddressSnapshot(current.addressJson) },
   });
 }
 

@@ -1,6 +1,7 @@
 "use client";
 import { useEffect } from "react";
 import { hydrateVehicle, useSession } from "@/lib/store";
+import { useWishlist, useRecent } from "@/lib/wishlist";
 import { I18nProvider } from "@/lib/i18n";
 import { NotificationEngine } from "@/components/notifications/notification-engine";
 import { Toaster } from "sonner";
@@ -9,6 +10,8 @@ function SessionBootstrap({ children }: { children: React.ReactNode }) {
   const refresh = useSession((s) => s.refresh);
   useEffect(() => {
     hydrateVehicle();
+    useWishlist.getState().hydrate();
+    useRecent.getState().hydrate();
     refresh();
     // register service worker
     if ("serviceWorker" in navigator) {

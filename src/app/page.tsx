@@ -4,12 +4,14 @@ import Link from "next/link";
 import { ChevronRight, Star, Store } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 import { useVehicleStore } from "@/lib/store";
+import { useRecent } from "@/lib/wishlist";
 import { ProductCard, type ProductCardData } from "@/components/product/product-card";
 import { PartImg } from "@/components/product/part-img";
 import { VehicleSelector, VehicleChipBar } from "@/components/home/vehicle-selector";
 import { HeroCarousel } from "@/components/home/hero-carousel";
 import { CategoryCircles, type Cat } from "@/components/home/category-circles";
 import { CountdownStrip } from "@/components/home/countdown-strip";
+import { BrandBand } from "@/components/brand/brand-band";
 import { Skeleton } from "@/components/ui/skeleton";
 
 type Vehicle = { id: string; key: string; type: string; brand: string; model: string };
@@ -47,11 +49,19 @@ export default function HomePage() {
 
   const deals = dealsData && dealsData.key === vq ? dealsData.items : null;
   const trending = trendingData && trendingData.key === vq ? trendingData.items : null;
+  const recent = useRecent((s) => s.items);
+
+  useEffect(() => {
+    useRecent.getState().hydrate();
+  }, []);
 
   return (
     <div className="space-y-4">
       {/* active vehicle chip (under header, Flipkart style) */}
       <VehicleChipBar />
+
+      {/* 0. KARMA brand highlight band */}
+      <BrandBand />
 
       {/* 1. Category strip — real photo circles */}
       <section aria-label="Categories">
@@ -113,7 +123,23 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* 6. Top Retailers strip */}
+      {/* 6. Recently viewed rail */}
+      {recent.length > 0 && (
+        <section aria-label="Recently viewed">
+          <div className="mb-2.5 px-1">
+            <h2 className="text-base font-bold text-fk-text">{t("home.recent")}</h2>
+          </div>
+          <div className="flex gap-3 overflow-x-auto pb-1 no-scrollbar">
+            {recent.slice(0, 8).map((p) => (
+              <div key={p.id} className="w-40 shrink-0">
+                <ProductCard p={p} />
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* 7. Top Retailers strip */}
       <section aria-label="Top retailers">
         <div className="mb-2.5 px-1">
           <h2 className="text-base font-bold text-fk-text">{t("home.topRetailers")}</h2>

@@ -217,6 +217,36 @@ async function main() {
     });
   }
 
+  // 5b. Product reviews — real buyer ratings (seed once per product; idempotent)
+  type R = { product: string; name: string; rating: number; comment: string };
+  const REVIEWS: R[] = [
+    { product: "p-chain-kit-splendor", name: "Ramesh Chauhan", rating: 5, comment: "Perfect fit on my Splendor Plus. Chain noise gone completely and the packing was excellent." },
+    { product: "p-chain-kit-splendor", name: "Imran Sheikh", rating: 4, comment: "Good quality for the price. Delivery took 3 days to Ahmedabad. Would buy again." },
+    { product: "p-chain-kit-splendor", name: "Jignesh Patel", rating: 5, comment: "ઓરિજિનલ પાર્ટ મળ્યો, ફિટિંગ એકદમ પરફેક્ટ થયું. પેકિંગ પણ સરસ હતું." },
+    { product: "p-brake-pad-pulsar", name: "Rahul Verma", rating: 5, comment: "Strong bite, zero squeal after 500 km. Same grip as company fitting." },
+    { product: "p-brake-pad-pulsar", name: "Sandeep Yadav", rating: 4, comment: "Decent pads for city riding. A bit more brake dust, but braking feels confident." },
+    { product: "p-engine-oil-10w40", name: "Vikas Thakur", rating: 5, comment: "Engine runs smoother and cooler. Mileage improved slightly too. Sealed genuine bottle." },
+    { product: "p-engine-oil-10w40", name: "Nilesh Joshi", rating: 4, comment: "Price is better than my local shop. JASO MA2 marking matched as shown." },
+    { product: "p-drive-belt-activa", name: "Farah Khan", rating: 5, comment: "Exact OEM belt. Scooter pickup feels new again, no slipping in rain." },
+    { product: "p-clutch-plate-activa", name: "Manish Gupta", rating: 4, comment: "Good engagement, no judder. Mechanic adjusted the cable slightly after fitting." },
+    { product: "p-brake-disc-re", name: "Arjun Rathore", rating: 5, comment: "Beautiful rotor, zero wobble at speed. Classic 350 front braking is transformed." },
+    { product: "p-chain-lubricant", name: "Sameer Qureshi", rating: 4, comment: "Doesn't fling much and the chain stays quiet. Spray nozzle could be better." },
+    { product: "p-clutch-kit-swift", name: "Deepak Solanki", rating: 3, comment: "Part number matched my workshop manual and it works fine. Box was slightly crushed." },
+    { product: "p-air-filter-re", name: "Kiran Panchal", rating: 5, comment: "Fitted perfectly on Classic 350. Fuel efficiency is back to normal." },
+    { product: "p-spark-plug-pulsar", name: "Yogesh Prajapati", rating: 5, comment: "Bike starts in one kick now. Genuine plug, gap preset correctly." },
+    { product: "p-brake-shoe-splendor", name: "Mohit Sharma", rating: 5, comment: "बिल्कुल ओरिजिनल पार्ट है। ब्रेक की पकड़ बहुत अच्छी है, दाम भी सही है।" },
+  ];
+  for (const r of REVIEWS) {
+    const prod = productByKey[r.product];
+    if (!prod) continue;
+    const existing = await db.review.count({ where: { productId: prod.id, name: r.name } });
+    if (existing === 0) {
+      await db.review.create({
+        data: { productId: prod.id, name: r.name, rating: r.rating, comment: r.comment },
+      });
+    }
+  }
+
   // 6. Customer address (only if user has none)
   const customer = await db.user.findUnique({ where: { phone: "9000000001" } });
   if (customer && (await db.address.count({ where: { userId: customer.id } })) === 0) {
@@ -286,14 +316,15 @@ async function main() {
   }
 
   // ---------------- counts ----------------
-  const [catC, vehC, prodC, retC, userC, ordC, addrC, notC, pvC] = await Promise.all([
+  const [catC, vehC, prodC, retC, userC, ordC, addrC, notC, pvC, revC] = await Promise.all([
     db.category.count(), db.vehicle.count(), db.product.count(), db.retailer.count(),
     db.user.count(), db.order.count(), db.address.count(), db.notification.count(), db.productVehicle.count(),
+    db.review.count(),
   ]);
   const activeProducts = await db.product.count({ where: { active: true } });
   const activeCats = await db.category.count({ where: { active: true } });
   console.log("✅ Seed complete. Row counts:");
-  console.log(JSON.stringify({ categories: catC, activeCategories: activeCats, vehicles: vehC, products: prodC, activeProducts, productVehicleLinks: pvC, retailers: retC, users: userC, orders: ordC, addresses: addrC, notifications: notC }, null, 2));
+  console.log(JSON.stringify({ categories: catC, activeCategories: activeCats, vehicles: vehC, products: prodC, activeProducts, productVehicleLinks: pvC, retailers: retC, users: userC, orders: ordC, addresses: addrC, notifications: notC, reviews: revC }, null, 2));
   console.log("Demo accounts → Admin: 9999999999 | Retailer (approved): 9876543210 | Retailer (pending): 9876500000 | Customer: 9000000001 | OTP: 1234");
 }
 

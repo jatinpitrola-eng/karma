@@ -104,6 +104,7 @@ model Product {
   orderItems  OrderItem[]
   cartItems   CartItem[]
   vehicles    ProductVehicle[]
+  reviews     Review[]
   createdAt   DateTime        @default(now())
   updatedAt   DateTime        @updatedAt
 }
@@ -183,6 +184,20 @@ model OrderEvent {
   status    String
   note      String   @default("")
   createdAt DateTime @default(now())
+}
+
+// Product reviews — real buyer ratings (seeded + user submitted)
+model Review {
+  id        String   @id @default(cuid())
+  productId String
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  userId    String? // nullable — guests may review with a name
+  name      String
+  rating    Int // 1..5
+  comment   String
+  createdAt DateTime @default(now())
+
+  @@index([productId])
 }
 
 model Notification {

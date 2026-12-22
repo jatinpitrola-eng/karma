@@ -2,13 +2,14 @@
 import { use, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronLeft, MapPin, Ban } from "lucide-react";
+import { ChevronLeft, MapPin, Ban, Truck } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 import { formatINR, formatDate, parseImages } from "@/lib/format";
 import { PartImg } from "@/components/product/part-img";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StatusBadge, OrderTimeline } from "@/components/product/status-badge";
+import { TrackProgress } from "@/components/product/track-progress";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 
 type Order = {
@@ -149,15 +150,38 @@ export default function OrderDetailPage({ params }: { params: Promise<{ id: stri
         </div>
       </section>
 
+      {/* live tracking — KARMA Express */}
+      <section className="karma-band relative overflow-hidden rounded-md p-4">
+        <div className="flex items-center gap-3">
+          <span className="grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-full bg-black/40 ring-1 ring-[#C9A227]/80">
+            <img src="/images/karma-medal-192.png" alt="" className="h-9 w-9 rounded-full object-cover" draggable={false} />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-bold text-white">{t("track.courier")}</p>
+            <p className="font-mono text-[11px] text-[#F4D774]">
+              {t("track.trackingId")}: KX{order.code.replace(/[^0-9]/g, "")}
+            </p>
+          </div>
+          <StatusBadge status={order.status} />
+        </div>
+        {order.status !== "CANCELLED" && (
+          <>
+            <div className="mt-3.5 rounded-md bg-white/95 p-3.5 shadow-md">
+              <TrackProgress status={order.status} />
+            </div>
+            {order.status !== "DELIVERED" && (
+              <p className="mt-2.5 flex items-center gap-1.5 text-[11px] font-semibold text-white/90">
+                <Truck className="h-3.5 w-3.5" /> {t("track.eta")}: {new Date(new Date(order.createdAt).getTime() + 3 * 86400000).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" })}
+              </p>
+            )}
+          </>
+        )}
+      </section>
+
       {/* timeline */}
       <section className="rounded-md bg-card p-4 shadow-fk">
         <h2 className="mb-3.5 text-xs font-bold uppercase tracking-wide text-muted-foreground">{t("orders.timeline")}</h2>
         <OrderTimeline events={order.events} status={order.status} />
-        {order.status !== "CANCELLED" && order.status !== "DELIVERED" && (
-          <p className="mt-2 flex items-center gap-1.5 text-[11px] text-muted-foreground">
-            🚚 {t("orders.deliveryEst")}
-          </p>
-        )}
       </section>
 
       {/* address */}

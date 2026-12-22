@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Package, MapPin, Store, Languages, Download, HelpCircle, Info, LogIn, LogOut, ChevronRight, User, BadgeCheck } from "lucide-react";
+import { Package, MapPin, Store, Languages, Download, HelpCircle, Info, LogIn, LogOut, ChevronRight, User, BadgeCheck, Heart, Truck } from "lucide-react";
 import { useI18n, LANGS, type Lang } from "@/lib/i18n";
 import { useSession } from "@/lib/store";
 import { useNotifications } from "@/components/notifications/notification-engine";
@@ -79,6 +79,17 @@ export default function AccountPage() {
             <ChevronRight className="h-4 w-4 text-muted-foreground" />
           </Link>
 
+          <Link href="/wishlist" className="flex items-center gap-3.5 px-4 py-3.5 hover:bg-muted/60">
+            <Heart className="h-5 w-5 text-red-600" />
+            <span className="flex-1 text-sm font-medium">{t("account.wishlist")}</span>
+            <ChevronRight className="h-4 w-4 text-muted-foreground" />
+          </Link>
+          <Link href="/track" className="flex items-center gap-3.5 px-4 py-3.5 hover:bg-muted/60">
+            <Truck className="h-5 w-5 text-fk-blue" />
+            <span className="flex-1 text-sm font-medium">{t("account.track")}</span>
+            <ChevronRight className="h-4 w-4 text-muted-foreground" />
+          </Link>
+
           {/* Seller entry */}
           {me?.retailer ? (
             <Link href="/seller" className="flex items-center gap-3.5 px-4 py-3.5 hover:bg-muted/60">
@@ -152,12 +163,13 @@ export default function AccountPage() {
             <ChevronRight className="h-4 w-4 text-muted-foreground" />
           </button>
 
-          <Link href="/account" className="flex items-center gap-3.5 px-4 py-3.5 hover:bg-muted/60">
+          <Link href="/support" className="flex items-center gap-3.5 px-4 py-3.5 hover:bg-muted/60">
             <HelpCircle className="h-5 w-5 text-fk-blue" />
             <span className="flex-1 text-sm font-medium">{t("account.help")}</span>
+            <span className="rounded-full bg-accent px-2 py-0.5 text-[10px] font-bold text-fk-blue">AI 24×7</span>
             <ChevronRight className="h-4 w-4 text-muted-foreground" />
           </Link>
-          <Link href="/account" className="flex items-center gap-3.5 px-4 py-3.5 hover:bg-muted/60">
+          <Link href="/support" className="flex items-center gap-3.5 px-4 py-3.5 hover:bg-muted/60">
             <Info className="h-5 w-5 text-fk-blue" />
             <span className="flex-1 text-sm font-medium">{t("account.about")}</span>
             <ChevronRight className="h-4 w-4 text-muted-foreground" />
@@ -172,7 +184,7 @@ export default function AccountPage() {
       )}
 
       <p className="pb-2 text-center text-[11px] text-muted-foreground">
-        KARMA — {t("auth.sub")} · v2.0.0
+        KARMA — {t("auth.sub")} · v3.0.0
       </p>
     </div>
   );

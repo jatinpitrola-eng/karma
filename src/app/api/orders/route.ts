@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { getSessionUser } from "@/lib/session";
 import { clearCartCookie, parseCart } from "@/lib/cart-cookie";
 import { notify } from "@/lib/notify";
+import { maybeAutoAdvance } from "@/lib/tracking";
 
 // GET /api/orders — my orders
 export async function GET(req: NextRequest) {
@@ -16,21 +17,36 @@ export async function GET(req: NextRequest) {
       events: { orderBy: { createdAt: "asc" } },
     },
   });
+  // KARMA Express simulation: advance in-flight orders as time passes (best-effort)
+  const advanced = await Promise.all(orders.map((o) => maybeAutoAdvance(o)));
+  const changed = advanced.some((o, i) => o && o.status !== orders[i].status);
+  const events = changed
+    ? await db.orderEvent.findMany({
+        where: { orderId: { in: advanced.map((o) => o!.id) } },
+        orderBy: { createdAt: "asc" },
+      })
+    : [];
+  const eventsByOrder = new Map<string, typeof events>();
+  for (const e of events) {
+    const list = eventsByOrder.get(e.orderId) ?? [];
+    list.push(e);
+    eventsByOrder.set(e.orderId, list);
+  }
   return NextResponse.json({
-    orders: orders.map((o) => ({
-      id: o.id,
-      code: o.code,
-      status: o.status,
-      total: o.total,
-      itemsTotal: o.itemsTotal,
-      deliveryFee: o.deliveryFee,
-      discount: o.discount,
-      couponCode: o.couponCode,
-      paymentMethod: o.paymentMethod,
-      paymentStatus: o.paymentStatus,
-      createdAt: o.createdAt,
-      items: o.items,
-      events: o.events,
+    orders: advanced.map((o, i) => ({
+      id: o!.id,
+      code: o!.code,
+      status: o!.status,
+      total: o!.total,
+      itemsTotal: o!.itemsTotal,
+      deliveryFee: o!.deliveryFee,
+      discount: o!.discount,
+      couponCode: o!.couponCode,
+      paymentMethod: o!.paymentMethod,
+      paymentStatus: o!.paymentStatus,
+      createdAt: o!.createdAt,
+      items: o!.items,
+      events: eventsByOrder.get(o!.id) ?? orders[i].events,
     })),
   });
 }

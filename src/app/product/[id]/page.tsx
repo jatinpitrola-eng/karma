@@ -2,16 +2,19 @@
 import { use, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Heart, Star, BadgeCheck, Check, MapPin, Truck, ShieldCheck, ChevronRight, Share2, Store } from "lucide-react";
+import { Star, BadgeCheck, Check, MapPin, Truck, ShieldCheck, ChevronRight, Share2, Store } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 import { formatINR, discountPct, parseImages } from "@/lib/format";
 import { useSession, useVehicleStore } from "@/lib/store";
+import { useRecent } from "@/lib/wishlist";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { localizedCatName } from "@/lib/i18n";
 import { PartImg } from "@/components/product/part-img";
 import { ProductCard, type ProductCardData } from "@/components/product/product-card";
+import { ProductReviews, type ReviewStats } from "@/components/product/reviews";
+import { WishlistHeart } from "@/components/product/wishlist-heart";
 
 type Product = {
   id: string;
@@ -35,6 +38,7 @@ const BARS = [
   { star: 2, pct: 3 },
   { star: 1, pct: 2 },
 ];
+void BARS; // (kept for reference — live stats come from /api/products/[id]/reviews)
 
 function deliveryLabel(): string {
   const d = new Date(Date.now() + 3 * 86400000);
@@ -52,6 +56,7 @@ export default function ProductPage({ params }: { params: Promise<{ id: string }
   const [p, setP] = useState<Product | null>(null);
   const [notFound, setNotFound] = useState(false);
   const [similar, setSimilar] = useState<ProductCardData[] | null>(null);
+  const [stats, setStats] = useState<ReviewStats | null>(null);
   const [slide, setSlide] = useState(0);
   const [qty, setQty] = useState(1);
   const [adding, setAdding] = useState(false);
@@ -66,6 +71,16 @@ export default function ProductPage({ params }: { params: Promise<{ id: string }
         if (!r.ok) throw new Error();
         const d = await r.json();
         setP(d.product);
+        useRecent.getState().push({
+          id: d.product.id,
+          slug: d.product.slug,
+          name: d.product.name,
+          price: d.product.price,
+          mrp: d.product.mrp,
+          stock: d.product.stock,
+          images: d.product.images,
+          retailerName: d.product.retailer?.businessName ?? null,
+        });
         fetch(`/api/products?category=${d.product.category.slug}&pageSize=10`)
           .then((r2) => r2.json())
           .then((d2) => setSimilar((d2.products ?? []).filter((x: ProductCardData) => x.id !== d.product.id).slice(0, 6)))
@@ -147,9 +162,21 @@ export default function ProductPage({ params }: { params: Promise<{ id: string }
             {t("common.off", { n: off })}
           </span>
         )}
-        <button aria-label="Wishlist" className="absolute right-3 top-3 grid h-9 w-9 place-items-center rounded-full bg-white/85 shadow-fk">
-          <Heart className="h-4.5 w-4.5 text-fk-muted" />
-        </button>
+        <span className="absolute right-3 top-3">
+          <WishlistHeart
+            floating
+            product={{
+              id: p.id,
+              slug: p.slug,
+              name: p.name,
+              price: p.price,
+              mrp: p.mrp,
+              stock: p.stock,
+              images: p.images,
+              retailerName: p.retailer?.businessName ?? null,
+            }}
+          />
+        </span>
         <button aria-label="Share" className="absolute right-3 top-14 grid h-9 w-9 place-items-center rounded-full bg-white/85 shadow-fk">
           <Share2 className="h-4 w-4 text-fk-muted" />
         </button>
@@ -166,9 +193,9 @@ export default function ProductPage({ params }: { params: Promise<{ id: string }
         <h1 className="mt-0.5 text-base font-semibold leading-snug text-fk-text">{p.name}</h1>
         <div className="mt-1.5 flex items-center gap-2">
           <span className="inline-flex items-center gap-0.5 rounded-sm bg-fk-green px-1.5 py-0.5 text-[11px] font-bold text-white">
-            4.3 <Star className="h-2.5 w-2.5 fill-white" aria-hidden />
+            {stats && stats.count ? stats.avg.toFixed(1) : "—"} <Star className="h-2.5 w-2.5 fill-white" aria-hidden />
           </span>
-          <span className="text-xs text-fk-muted">{t("product.reviewsCount")}</span>
+          <span className="text-xs text-fk-muted">{t("review.basedOn", { n: stats?.count ?? 0 })}</span>
           <span className="ml-auto inline-flex items-center gap-1 rounded-sm bg-accent px-1.5 py-0.5 text-[11px] font-bold text-fk-blue">
             <BadgeCheck className="h-3 w-3" aria-hidden /> {t("product.assured")}
           </span>
@@ -327,42 +354,8 @@ export default function ProductPage({ params }: { params: Promise<{ id: string }
         </div>
       </section>
 
-      {/* ============ Ratings & Reviews ============ */}
-      <section className="rounded-md bg-card p-4 shadow-fk">
-        <h2 className="text-sm font-bold text-fk-text">{t("product.ratingsReviews")}</h2>
-        <div className="mt-2.5 flex items-center gap-5">
-          <div className="text-center">
-            <p className="flex items-center gap-1 text-3xl font-bold text-fk-text">
-              4.3 <Star className="h-5 w-5 fill-fk-green text-fk-green" aria-hidden />
-            </p>
-            <p className="text-[11px] text-fk-muted">{t("product.reviewsCount")}</p>
-          </div>
-          <div className="flex-1 space-y-1">
-            {BARS.map((b) => (
-              <div key={b.star} className="flex items-center gap-2">
-                <span className="w-4 text-right text-[10px] text-fk-muted">{b.star}★</span>
-                <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-fk-bg">
-                  <span className="block h-full rounded-full bg-fk-green" style={{ width: `${b.pct}%` }} />
-                </span>
-                <span className="w-8 text-[10px] text-fk-muted">{b.pct}%</span>
-              </div>
-            ))}
-          </div>
-        </div>
-        <div className="mt-3 space-y-2.5 border-t pt-3">
-          {[1, 2, 3].map((n) => (
-            <div key={n} className="rounded-sm border border-border/70 p-2.5">
-              <span className="inline-flex items-center gap-0.5 rounded-sm bg-fk-green px-1 py-0.5 text-[10px] font-bold text-white">
-                4.{n + 1} <Star className="h-2 w-2 fill-white" aria-hidden />
-              </span>
-              <p className="mt-1.5 text-[13px] leading-snug text-fk-text">{t(`product.review${n}.text`)}</p>
-              <p className="mt-1 text-[11px] text-fk-muted">
-                {["Rahul S.", "Priya M.", "Amit K."][n - 1]} · <span className="inline-flex items-center gap-0.5 text-fk-green"><BadgeCheck className="h-3 w-3" />{t("product.assured")}</span>
-              </p>
-            </div>
-          ))}
-        </div>
-      </section>
+      {/* ============ Ratings & Reviews — real, from DB ============ */}
+      <ProductReviews productId={p.id} onStats={setStats} />
 
       {/* ============ Similar Parts ============ */}
       <section aria-label="Similar parts">

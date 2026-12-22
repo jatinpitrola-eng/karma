@@ -1,10 +1,11 @@
 "use client";
 import Link from "next/link";
-import { Heart, Star, BadgeCheck } from "lucide-react";
+import { Star, BadgeCheck } from "lucide-react";
 import { formatINR, discountPct, parseImages } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
 import { useVehicleStore } from "@/lib/store";
 import { PartImg } from "@/components/product/part-img";
+import { WishlistHeart } from "@/components/product/wishlist-heart";
 
 export type ProductCardData = {
   id: string;
@@ -43,7 +44,20 @@ export function ProductCard({ p }: { p: ProductCardData }) {
             {t("product.lowStock", { n: p.stock })}
           </span>
         ) : null}
-        <Heart className="absolute right-2 top-2 h-4 w-4 text-fk-muted drop-shadow" aria-hidden />
+        <span className="absolute right-2 top-2">
+          <WishlistHeart
+            product={{
+              id: p.id,
+              slug: p.slug,
+              name: p.name,
+              price: p.price,
+              mrp: p.mrp,
+              stock: p.stock,
+              images: p.images,
+              retailerName: p.retailer?.businessName ?? null,
+            }}
+          />
+        </span>
       </div>
       <div className="flex flex-1 flex-col gap-1 border-t border-border/60 p-2.5">
         <p className="line-clamp-2 min-h-[2.4em] text-sm font-medium leading-snug text-fk-text">{p.name}</p>

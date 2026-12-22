@@ -2,6 +2,7 @@
 import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Zap, ArrowLeft, KeyRound } from "lucide-react";
+void Zap;
 import { useI18n } from "@/lib/i18n";
 import { useSession } from "@/lib/store";
 import { Button } from "@/components/ui/button";
@@ -70,8 +71,11 @@ function LoginInner() {
     <div className="mx-auto max-w-sm">
       <div className="rounded-md bg-card p-6 shadow-fk">
         <div className="text-center">
-          <span className="mx-auto grid h-16 w-16 place-items-center rounded-md bg-fk-blue shadow-fk-lift">
-            <Zap className="h-8 w-8 fill-fk-yellow text-fk-yellow" />
+          <span className="relative mx-auto grid h-16 w-16 place-items-center">
+            <span className="absolute inset-0 rounded-full border border-dashed border-[#C9A227]/70 karma-ring" aria-hidden />
+            <span className="grid h-14 w-14 place-items-center overflow-hidden rounded-full bg-[#0E2148] shadow-fk-lift ring-2 ring-[#C9A227]/70">
+              <img src="/images/karma-medal-192.png" alt="KARMA" className="h-12 w-12 rounded-full object-cover karma-medal" draggable={false} />
+            </span>
           </span>
           <h1 className="mt-3 text-lg font-extrabold text-fk-text">{t("auth.welcome")}</h1>
           <p className="text-xs text-fk-muted">{t("auth.sub")}</p>
