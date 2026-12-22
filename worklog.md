@@ -210,3 +210,19 @@ Work Log:
 Stage Summary:
 - v3.0 complete + verified live on the workspace preview (splash → brand band → AI chat/call → tracking → wishlist → reviews). GitHub + Vercel pending fresh credentials (both previous tokens revoked/expired). Demo accounts unchanged (Admin 9999999999 · Retailers 9876543210/9876543211/9876543212/9111100002 · Customer 9000000001 · OTP 1234 · /admin unlisted).
 - Proof: /home/z/my-project/download/proof8/ (01 home brand band, 01b FAB, 02/02b AI chat + reply, 03 AI call screen, 04/04b support page, 05/05b track result, 06 product reviews, 07 login medallion, 08 order tracking card, 09/09b wishlist + splash, 10 support Gujarati).
+
+---
+Task ID: 10
+Agent: main (Super Z)
+Task: KARMA v3.0 deploy — GitHub push + Vercel production (karmav1.vercel.app) with fresh credentials + live E2E
+
+Work Log:
+- Fresh credentials probed (both from user, valid): GitHub PAT → api.github.com/user = jatinpitrola-eng, repo jatinpitrola-eng/karma 200; Vercel token → /v2/user = jatinpitrola-8071 (jatinpitrola@gmail.com). No secrets written to any file/log.
+- Git: pushed main → remote (447438d..cb52667; cb52667 = harness worklog commit on top of v3.0 052ec6a); secret-scanned cb52667 (worklog only, clean); local origin tracking synced (0 ahead/0 behind).
+- Vercel project karmav1 (prj_lxeyAWDsaEHARcqAh3xs7umuUP1H) is GitHub-linked → push auto-triggered production deploy dpl_FVLQ (commit cb52667 = v3.0) → READY. Project envs confirmed: DATABASE_URL, SESSION_SECRET (v2.1 serverless strategy intact). Node 26.x, framework nextjs.
+- z-ai-web-dev-sdk auth: reads .z-ai-config file only (cwd/home//etc), no env support — sandbox config cannot be copied (credential confidentiality rule) → added ZAI_CONFIG_JSON env-var path to src/lib/ai.ts getZAI() (parse {baseUrl,apiKey} from env, construct client directly; fallback to SDK file lookup keeps sandbox/self-host behavior). Committed v3.0.1 (0c6010a) → auto-deploy dpl_6y44yN READY. Sandbox chat regression during refactor caught + fixed (file-lookup fallback restored; verified reply "delivery fee ₹49…" ✓).
+- Live E2E karmav1.vercel.app (post v3.0.1): home 200 (brand band + FAB identical to preview), /support /track /wishlist 200, sw.js VERSION karma-v6, manifest intact (KARMA, theme #2874F0); /api/track?code=ORD-2026-1001 → SHIPPED, KARMA Express KX20261001, ETA Fri 25 Dec (auto-advance live on serverless); /api/products/chain-kit-splendor/reviews → 3 reviews avg 4.7 (bundled seed works); /api/support/chat → {"error":"AI_UNAVAILABLE"} graceful (client shows friendly fallback) — AI endpoints need ZAI_CONFIG_JSON env on the project to go live (user supplies their z.ai key; command documented, key never enters repo or logs).
+- Browser E2E live (390px): home brand band ✓, /track fill ORD-2026-1001 → courier card + 5-step progress + timeline with fresh 05:53 events ✓, AI chat panel opens + degrades gracefully ✓. Proof: /home/z/my-project/download/proof9/ (01 live home, 02/02b live track, 03 live chat graceful). Preview link still carries fully-working AI (sandbox file config).
+
+Stage Summary:
+- v3.0.1 live on https://karmav1.vercel.app (production, GitHub-linked auto-deploy on every push to main). GitHub main = 0c6010a. Only remaining gap: AI chat/call on Vercel idle until ZAI_CONFIG_JSON is set (one env var + redeploy); preview link has AI working today. Demo accounts unchanged (Admin 9999999999 · Retailers 9876543210/9876543211/9876543212/9111100002 · Customer 9000000001 · OTP 1234 · /admin unlisted).
