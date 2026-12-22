@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
-import { Shield, LayoutDashboard, Store, Package, ShoppingCart, Users, AlertTriangle, Check, Ban, Banknote, Timer, Boxes, Warehouse, Plus, Pencil, Trash2, Undo2, History, PartyPopper, Wallet } from "lucide-react";
+import { Shield, LayoutDashboard, Store, Package, ShoppingCart, Users, AlertTriangle, Check, Ban, Banknote, Timer, Boxes, Warehouse, Plus, Pencil, Trash2, Undo2, History, PartyPopper, Wallet, Download } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 import { formatINR, formatDate, discountPct } from "@/lib/format";
 import { useSession } from "@/lib/store";
@@ -431,6 +431,40 @@ export default function AdminPage() {
       {/* ORDERS */}
       {tab === "orders" && (
         <div className="space-y-2.5">
+          {orders !== null && orders.length > 0 && (
+            <div className="flex justify-end">
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-8 gap-1.5 text-xs font-bold"
+                onClick={() => {
+                  const head = "code,date,customer,phone,payment,paymentStatus,status,total,items,address";
+                  const rows = orders.map((o) =>
+                    [
+                      o.code,
+                      new Date(o.createdAt).toISOString().slice(0, 16).replace("T", " "),
+                      o.customer?.name ?? "",
+                      o.customer?.phone ?? "",
+                      o.paymentMethod,
+                      o.paymentStatus,
+                      o.status,
+                      o.total,
+                      `"${o.items.map((i) => `${i.name} x${i.qty}`).join(", ").replaceAll('"', "'")}"`,
+                      o.address ? `"${[o.address.line, o.address.city, o.address.state, o.address.pincode].filter(Boolean).join(", ").replaceAll('"', "'")}"` : "",
+                    ].join(","),
+                  );
+                  const blob = new Blob(["\uFEFF" + [head, ...rows].join("\n")], { type: "text/csv;charset=utf-8" });
+                  const a = document.createElement("a");
+                  a.href = URL.createObjectURL(blob);
+                  a.download = `karma-orders-${new Date().toISOString().slice(0, 10)}.csv`;
+                  a.click();
+                  URL.revokeObjectURL(a.href);
+                }}
+              >
+                <Download className="h-3.5 w-3.5" /> {t("admin.exportCsv", { n: orders.length })}
+              </Button>
+            </div>
+          )}
           {orders === null ? (
             <Skeleton className="h-64 rounded-xl" />
           ) : (

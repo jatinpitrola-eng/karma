@@ -47,8 +47,24 @@ export default function HomePage() {
       .catch(() => setTrendingData({ key: vq, items: [] }));
   }, [vq]);
 
+  // Top Rated: pull a wide slice once and rank by real review averages
+  const [topRatedData, setTopRatedData] = useState<{ key: string; items: ProductCardData[] } | null>(null);
+  useEffect(() => {
+    fetch(`/api/products?pageSize=40${vq}`)
+      .then((r) => r.json())
+      .then((d) => {
+        const ranked = [...(d.products ?? [])]
+          .filter((p: ProductCardData) => (p.ratingCount ?? 0) > 0)
+          .sort((a: ProductCardData, b: ProductCardData) => (b.rating ?? 0) - (a.rating ?? 0))
+          .slice(0, 8);
+        setTopRatedData({ key: vq, items: ranked });
+      })
+      .catch(() => setTopRatedData({ key: vq, items: [] }));
+  }, [vq]);
+
   const deals = dealsData && dealsData.key === vq ? dealsData.items : null;
   const trending = trendingData && trendingData.key === vq ? trendingData.items : null;
+  const topRated = topRatedData && topRatedData.key === vq ? topRatedData.items : null;
   const recent = useRecent((s) => s.items);
 
   useEffect(() => {
@@ -120,6 +136,25 @@ export default function HomePage() {
           {trending === null
             ? Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-60 rounded-md" />)
             : trending.map((p) => <ProductCard key={p.id} p={p} />)}
+        </div>
+      </section>
+
+      {/* 5.5 Top Rated rail — ranked by real review averages */}
+      <section aria-label="Top rated parts">
+        <div className="mb-2.5 flex items-center gap-1.5 px-1">
+          <Star className="h-4 w-4 fill-fk-yellow text-fk-yellow" aria-hidden />
+          <h2 className="text-base font-bold text-fk-text">{t("home.topRated")}</h2>
+        </div>
+        <div className="flex gap-3 overflow-x-auto pb-1 no-scrollbar">
+          {topRated === null
+            ? Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-60 w-40 shrink-0 rounded-md" />)
+            : topRated.length === 0
+              ? null
+              : topRated.map((p) => (
+                  <div key={p.id} className="w-40 shrink-0">
+                    <ProductCard p={p} />
+                  </div>
+                ))}
         </div>
       </section>
 

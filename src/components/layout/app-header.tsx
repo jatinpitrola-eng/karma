@@ -2,11 +2,12 @@
 import { useEffect, useRef, useState, useCallback } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Search, ShoppingCart, ChevronDown, Globe, Zap, User, Bike, Car, Moon, Sun } from "lucide-react";
+import { Search, ShoppingCart, ChevronDown, Globe, Zap, User, Bike, Car, Moon, Sun, Mic } from "lucide-react";
 import { useI18n, LANGS, type Lang } from "@/lib/i18n";
 import { formatINR, parseImages, PART_PLACEHOLDER } from "@/lib/format";
 import { useSession } from "@/lib/store";
 import { useTheme } from "@/lib/theme";
+import { pcmToWavBlob, blobToBase64 } from "@/lib/wav-client";
 import { NotificationBell } from "@/components/notifications/bell";
 import { PartImg } from "@/components/product/part-img";
 
@@ -24,6 +25,91 @@ export function AppHeader() {
   const [showSug, setShowSug] = useState(false);
   const [langOpen, setLangOpen] = useState(false);
   const boxRef = useRef<HTMLDivElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const [listening, setListening] = useState(false);
+  const recRef = useRef<{ stop: () => void } | null>(null);
+
+  // "/" focuses search (when not typing), Esc clears it
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement)?.tagName;
+      const typing = tag === "INPUT" || tag === "TEXTAREA";
+      if (e.key === "/" && !typing) {
+        e.preventDefault();
+        searchRef.current?.focus();
+        setShowSug(true);
+      } else if (e.key === "Escape" && document.activeElement === searchRef.current) {
+        setQ("");
+        setShowSug(false);
+        searchRef.current?.blur();
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, []);
+
+  // Voice search: mic → WAV → /api/search/voice (ASR) → fill query and search
+  const startVoice = async () => {
+    if (listening) {
+      recRef.current?.stop();
+      return;
+    }
+    let stream: MediaStream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    } catch {
+      import("sonner").then(({ toast }) => toast.error(t("search.micDenied")));
+      return;
+    }
+    const ctx = new AudioContext();
+    const source = ctx.createMediaStreamSource(stream);
+    const chunks: Float32Array[] = [];
+    const proc = ctx.createScriptProcessor(4096, 1, 1);
+    proc.onaudioprocess = (e) => chunks.push(new Float32Array(e.inputBuffer.getChannelData(0)));
+    source.connect(proc);
+    proc.connect(ctx.destination);
+    setListening(true);
+    let stopped = false;
+    const finish = async () => {
+      if (stopped) return;
+      stopped = true;
+      setListening(false);
+      try {
+        proc.disconnect();
+        source.disconnect();
+        stream.getTracks().forEach((tk) => tk.stop());
+        await ctx.close();
+      } catch {}
+      const total = chunks.reduce((s, c) => s + c.length, 0);
+      if (total < 4096) return; // too short — ignore taps
+      const pcm = new Float32Array(total);
+      let off = 0;
+      for (const c of chunks) {
+        pcm.set(c, off);
+        off += c.length;
+      }
+      try {
+        const b64 = await blobToBase64(pcmToWavBlob(pcm, ctx.sampleRate));
+        const res = await fetch("/api/search/voice", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ audio: b64 }),
+        });
+        const data = await res.json();
+        if (data.ok && data.text) {
+          setQ(data.text);
+          setShowSug(false);
+          router.push(`/search?q=${encodeURIComponent(data.text)}`);
+        } else {
+          import("sonner").then(({ toast }) => toast.error(t("search.voiceFail")));
+        }
+      } catch {
+        import("sonner").then(({ toast }) => toast.error(t("search.voiceFail")));
+      }
+    };
+    recRef.current = { stop: finish };
+    setTimeout(() => finish(), 6000); // auto-stop at 6s
+  };
 
   // live suggestions (debounced)
   const fetchSug = useCallback(async (query: string) => {
@@ -160,6 +246,7 @@ export function AppHeader() {
               <div className="flex h-10 items-center rounded-[4px] bg-white px-3 shadow-sm">
                 <Search className="h-4 w-4 shrink-0 text-fk-blue" />
                 <input
+                  ref={searchRef}
                   value={q}
                   onChange={(e) => {
                     setQ(e.target.value);
@@ -170,6 +257,14 @@ export function AppHeader() {
                   className="min-w-0 flex-1 bg-transparent px-2 text-sm text-fk-text outline-none placeholder:text-fk-muted"
                   aria-label={t("common.search")}
                 />
+                <button
+                  type="button"
+                  onClick={startVoice}
+                  aria-label={t("search.voice")}
+                  className="shrink-0 p-1"
+                >
+                  <Mic className={`h-4 w-4 ${listening ? "animate-pulse text-red-600" : "text-fk-muted"}`} />
+                </button>
               </div>
             </form>
 

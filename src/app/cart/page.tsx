@@ -2,10 +2,11 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Minus, Plus, Trash2, ShoppingCart, Tag } from "lucide-react";
+import { Minus, Plus, Trash2, ShoppingCart, Tag, Heart, Truck } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 import { formatINR, parseImages } from "@/lib/format";
 import { useSession, useVehicleStore } from "@/lib/store";
+import { useWishlist } from "@/lib/wishlist";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -72,6 +73,22 @@ export default function CartPage() {
       refresh();
       import("sonner").then(({ toast }) => toast.success(t("cart.itemRemoved")));
     }
+  };
+
+  // Save for later: move the line into the wishlist (works for guests too)
+  const saveForLater = async (it: CartItem) => {
+    useWishlist.getState().toggle({
+      id: it.product.id,
+      slug: it.product.slug,
+      name: it.product.name,
+      price: it.product.price,
+      mrp: it.product.mrp,
+      stock: it.product.stock,
+      images: it.product.images,
+      retailerName: it.product.retailer?.businessName ?? null,
+    });
+    await removeItem(it.product.id);
+    import("sonner").then(({ toast }) => toast.success(t("cart.savedForLater")));
   };
 
   const applyCoupon = async () => {
@@ -177,6 +194,9 @@ export default function CartPage() {
                           <Plus className="h-3.5 w-3.5" />
                         </button>
                       </div>
+                      <button onClick={() => saveForLater(it)} className="flex items-center gap-1 text-xs font-bold text-fk-muted hover:text-fk-blue">
+                        <Heart className="h-3.5 w-3.5" /> {t("cart.saveForLater")}
+                      </button>
                       <button onClick={() => removeItem(it.product.id)} className="flex items-center gap-1 text-xs font-bold text-fk-muted hover:text-red-600">
                         <Trash2 className="h-3.5 w-3.5" /> {t("common.remove")}
                       </button>
@@ -186,6 +206,24 @@ export default function CartPage() {
               );
             })}
           </div>
+
+          {/* FREE delivery progress */}
+          {!couponFreeShip && deliveryFee > 0 && (
+            <div className="rounded-md bg-card p-3.5 shadow-fk">
+              <p className="flex items-center gap-1.5 text-xs font-semibold text-fk-text">
+                <Truck className="h-4 w-4 text-fk-blue" aria-hidden />
+                {t("cart.freeShipProgress", { n: formatINR(999 - cart.itemsTotal) })}
+              </p>
+              <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-muted" aria-hidden>
+                <div className="h-full rounded-full bg-fk-green transition-all" style={{ width: `${Math.min(100, Math.round((cart.itemsTotal / 999) * 100))}%` }} />
+              </div>
+            </div>
+          )}
+          {!couponFreeShip && deliveryFee === 0 && cart.items.length > 0 && (
+            <p className="flex items-center gap-1.5 rounded-md bg-card p-3 text-xs font-bold text-fk-green shadow-fk">
+              <Truck className="h-4 w-4" aria-hidden /> {t("cart.freeShipDone")}
+            </p>
+          )}
 
           {/* coupon */}
           <div className="rounded-md bg-card p-3.5 shadow-fk">

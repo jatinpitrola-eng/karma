@@ -2,11 +2,12 @@
 import { use, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Star, BadgeCheck, Check, MapPin, Truck, ShieldCheck, ChevronRight, Share2, Store } from "lucide-react";
+import { Star, BadgeCheck, Check, MapPin, Truck, ShieldCheck, ChevronRight, Share2, Store, Bell } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 import { formatINR, discountPct, parseImages } from "@/lib/format";
 import { useSession, useVehicleStore } from "@/lib/store";
 import { useRecent } from "@/lib/wishlist";
+import { usePriceAlerts } from "@/lib/price-alerts";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -65,6 +66,17 @@ export default function ProductPage({ params }: { params: Promise<{ id: string }
   const [pin, setPin] = useState("380001");
   const [pinOk, setPinOk] = useState(false);
   const galleryRef = useRef<HTMLDivElement>(null);
+
+  // price-drop alert watchlist
+  const alertWatched = usePriceAlerts((s) => (p ? s.items.some((i) => i.id === p.id) : false));
+  const alertToggle = usePriceAlerts((s) => s.toggle);
+  const onAlertToggle = () => {
+    if (!p) return;
+    const nowWatched = alertToggle({ id: p.id, slug: p.slug, name: p.name, price: p.price, images: p.images });
+    import("sonner").then(({ toast }) =>
+      toast.success(t(nowWatched ? "product.alertOn" : "product.alertOff"), { duration: 1800 }),
+    );
+  };
 
   useEffect(() => {
     fetch(`/api/products/${id}`)
@@ -246,7 +258,20 @@ export default function ProductPage({ params }: { params: Promise<{ id: string }
             </>
           )}
         </div>
-        <p className="mt-0.5 text-xs text-fk-muted">{t("product.freeDelivery")}</p>
+        <p className="mt-1 text-xs font-bold text-fk-green">{t("product.emi", { n: formatINR(Math.ceil(p.price / 6)) })}</p>
+        <div className="mt-1 flex items-center gap-2">
+          <p className="text-xs text-fk-muted">{t("product.freeDelivery")}</p>
+          <button
+            onClick={onAlertToggle}
+            aria-pressed={alertWatched}
+            className={`ml-auto inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-bold transition-colors ${
+              alertWatched ? "border-fk-yellow bg-fk-yellow/20 text-fk-text" : "border-border text-fk-muted hover:bg-muted"
+            }`}
+          >
+            <Bell className={`h-3.5 w-3.5 ${alertWatched ? "fill-fk-yellow text-fk-yellow" : ""}`} aria-hidden />
+            {alertWatched ? t("product.alertActive") : t("product.alertAdd")}
+          </button>
+        </div>
 
         <p className="mt-1.5 text-xs font-semibold">
           {p.stock > 0 ? (
@@ -258,6 +283,16 @@ export default function ProductPage({ params }: { params: Promise<{ id: string }
           )}
           <span className="ml-3 font-normal text-fk-muted">{t("product.deliveryIn")}</span>
         </p>
+        {p.stock > 0 && p.stock < 15 && (
+          <div className="mt-2">
+            <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted" aria-hidden>
+              <div className="h-full rounded-full bg-fk-orange" style={{ width: `${Math.max(14, Math.round((p.stock / 15) * 100))}%` }} />
+            </div>
+            <p className="mt-1 text-[11px] font-semibold text-fk-orange">
+              {p.stock < 5 ? t("product.sellingFast") : t("product.stockLeft", { n: p.stock })}
+            </p>
+          </div>
+        )}
 
         {/* qty stepper */}
         <div className="mt-3 flex items-center gap-3">

@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Package, MapPin, Store, Languages, Download, HelpCircle, Info, LogIn, LogOut, ChevronRight, User, BadgeCheck, Heart, Truck } from "lucide-react";
+import { Package, MapPin, Store, Languages, Download, HelpCircle, Info, LogIn, LogOut, ChevronRight, User, BadgeCheck, Heart, Truck, Zap } from "lucide-react";
 import { useI18n, LANGS, type Lang } from "@/lib/i18n";
 import { useSession } from "@/lib/store";
 import { useNotifications } from "@/components/notifications/notification-engine";
@@ -10,12 +10,32 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
+type InstallPromptEvent = Event & { prompt: () => Promise<void> };
+
 export default function AccountPage() {
   const { t, lang, setLang } = useI18n();
   const router = useRouter();
   const { me, loading } = useSession();
   const { pushPermission, enablePush } = useNotifications();
   const [langOpen, setLangOpen] = useState(false);
+  const [installEvt, setInstallEvt] = useState<InstallPromptEvent | null>(null);
+  const [standalone, setStandalone] = useState(false);
+
+  useEffect(() => {
+    const onPrompt = (e: Event) => {
+      e.preventDefault();
+      setInstallEvt(e as InstallPromptEvent);
+    };
+    window.addEventListener("beforeinstallprompt", onPrompt);
+    setStandalone(window.matchMedia("(display-mode: standalone)").matches);
+    return () => window.removeEventListener("beforeinstallprompt", onPrompt);
+  }, []);
+
+  const installApp = async () => {
+    if (!installEvt) return;
+    await installEvt.prompt();
+    setInstallEvt(null);
+  };
 
   const logout = async () => {
     await fetch("/api/auth/logout", { method: "POST" });
@@ -105,6 +125,25 @@ export default function AccountPage() {
             <span className="flex-1 text-sm font-medium">{t("account.track")}</span>
             <ChevronRight className="h-4 w-4 text-muted-foreground" />
           </Link>
+
+          <Link href="/quick-order" className="flex items-center gap-3.5 px-4 py-3.5 hover:bg-muted/60">
+            <Zap className="h-5 w-5 fill-fk-yellow text-fk-yellow" />
+            <span className="flex-1 text-sm font-medium">{t("quickorder.title")}</span>
+            <span className="rounded-full bg-fk-yellow px-2 py-0.5 text-[10px] font-bold text-fk-text">{t("quickorder.badge")}</span>
+            <ChevronRight className="h-4 w-4 text-muted-foreground" />
+          </Link>
+
+          {/* install PWA */}
+          {(installEvt || standalone) && (
+            <button
+              onClick={standalone ? undefined : installApp}
+              className="flex w-full items-center gap-3.5 px-4 py-3.5 text-left hover:bg-muted/60"
+            >
+              <Download className="h-5 w-5 text-fk-blue" />
+              <span className="flex-1 text-sm font-medium">{standalone ? t("account.installed") : t("account.installApp")}</span>
+              {standalone && <BadgeCheck className="h-4 w-4 text-green-600" />}
+            </button>
+          )}
 
           {/* Seller entry */}
           {me?.retailer ? (

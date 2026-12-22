@@ -140,7 +140,7 @@ export function StatCard({
 }
 
 export function useSellerStats() {
-  const [stats, setStats] = useState<{ totalProducts: number; totalOrders: number; revenue: number; pendingOrders: number } | null>(null);
+  const [stats, setStats] = useState<{ totalProducts: number; totalOrders: number; revenue: number; pendingOrders: number; daily?: { day: string; revenue: number }[] } | null>(null);
   const load = useCallback(() => {
     fetch("/api/retailer/stats", { cache: "no-store" })
       .then((r) => r.json())

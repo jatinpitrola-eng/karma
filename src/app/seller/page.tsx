@@ -39,6 +39,32 @@ export default function SellerDashboardPage() {
         </div>
 
         <div className="rounded-md bg-card p-4 shadow-fk">
+          <h2 className="text-sm font-bold">{t("seller.salesChart")}</h2>
+          {stats?.daily && stats.daily.length > 0 ? (
+            <>
+              <div className="mt-3 flex h-24 items-end gap-1.5" aria-hidden>
+                {(() => {
+                  const max = Math.max(...stats.daily.map((b) => b.revenue), 1);
+                  return stats.daily.map((b) => (
+                    <span key={b.day} className="flex min-w-0 flex-1 flex-col items-center gap-1">
+                      <span
+                        className={`w-full max-w-8 rounded-t-sm ${b.revenue > 0 ? "bg-fk-blue" : "bg-muted"}`}
+                        style={{ height: `${Math.max(4, Math.round((b.revenue / max) * 80))}px` }}
+                        title={`${b.day}: ${formatINR(b.revenue)}`}
+                      />
+                      <span className="text-[9px] text-muted-foreground">{b.day.slice(8)}</span>
+                    </span>
+                  ));
+                })()}
+              </div>
+              <p className="mt-2 text-[11px] text-muted-foreground">{t("seller.salesChartSub")}</p>
+            </>
+          ) : (
+            <p className="mt-2 text-xs text-muted-foreground">{t("seller.salesChartEmpty")}</p>
+          )}
+        </div>
+
+        <div className="rounded-md bg-card p-4 shadow-fk">
           <h2 className="text-sm font-bold">{t("seller.dashboard")}</h2>
           <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
             {t("seller.productSaved")} — {t("seller.liveBadge")} · {t("product.verifiedSeller")}

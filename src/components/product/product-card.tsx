@@ -17,6 +17,8 @@ export type ProductCardData = {
   stock: number;
   images: string;
   retailer?: { businessName: string } | null;
+  rating?: number | null;
+  ratingCount?: number | null;
 };
 
 export function ProductCard({ p }: { p: ProductCardData }) {
@@ -78,9 +80,9 @@ export function ProductCard({ p }: { p: ProductCardData }) {
         <p className="line-clamp-2 min-h-[2.4em] text-sm font-medium leading-snug text-fk-text">{p.name}</p>
         <span className="flex items-center gap-1.5">
           <span className="inline-flex items-center gap-0.5 rounded-sm bg-fk-green px-1 py-0.5 text-[11px] font-bold text-white">
-            4.3 <Star className="h-2.5 w-2.5 fill-white" aria-hidden />
+            {p.rating != null ? p.rating.toFixed(1) : "4.3"} <Star className="h-2.5 w-2.5 fill-white" aria-hidden />
           </span>
-          <span className="text-[11px] text-fk-muted">(128)</span>
+          <span className="text-[11px] text-fk-muted">({p.ratingCount != null ? p.ratingCount : 128})</span>
         </span>
         <div className="mt-auto flex flex-wrap items-baseline gap-1.5 pt-0.5">
           <span className="text-base font-bold text-fk-text">{formatINR(p.price)}</span>

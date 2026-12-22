@@ -6,12 +6,27 @@ export type VehicleSel = { id: string; key: string; type: string; brand: string;
 
 type VehicleState = {
   vehicle: VehicleSel;
+  garage: VehicleSel[];
+  hydrated: boolean;
   setVehicle: (v: VehicleSel) => void;
+  saveToGarage: (v: NonNullable<VehicleSel>) => void;
+  removeFromGarage: (id: string) => void;
   clear: () => void;
+  hydrate: () => void;
 };
 
-export const useVehicleStore = create<VehicleState>((set) => ({
+const GARAGE_KEY = "pk_vehicle_garage";
+
+function persistGarage(garage: VehicleSel[]) {
+  try {
+    localStorage.setItem(GARAGE_KEY, JSON.stringify(garage.slice(0, 6)));
+  } catch {}
+}
+
+export const useVehicleStore = create<VehicleState>((set, get) => ({
   vehicle: null,
+  garage: [],
+  hydrated: false,
   setVehicle: (v) => {
     set({ vehicle: v });
     try {
@@ -19,15 +34,35 @@ export const useVehicleStore = create<VehicleState>((set) => ({
       else localStorage.removeItem("pk_vehicle");
     } catch {}
   },
+  saveToGarage: (v) => {
+    const garage = [v, ...get().garage.filter((g) => g.id !== v.id)].slice(0, 6);
+    persistGarage(garage);
+    set({ garage });
+  },
+  removeFromGarage: (id) => {
+    const garage = get().garage.filter((g) => g.id !== id);
+    persistGarage(garage);
+    set({ garage });
+    if (get().vehicle?.id === id) get().clear();
+  },
   clear: () => {
     set({ vehicle: null });
     try {
       localStorage.removeItem("pk_vehicle");
     } catch {}
   },
+  hydrate: () => {
+    try {
+      const raw = localStorage.getItem(GARAGE_KEY);
+      const arr = raw ? JSON.parse(raw) : [];
+      set({ garage: Array.isArray(arr) ? arr.filter((g) => g && g.id) : [], hydrated: true });
+    } catch {
+      set({ hydrated: true });
+    }
+  },
 }));
 
-// Hydrate vehicle from localStorage once on app start
+// Hydrate vehicle + garage from localStorage once on app start
 export function hydrateVehicle() {
   try {
     const raw = localStorage.getItem("pk_vehicle");
@@ -36,6 +71,7 @@ export function hydrateVehicle() {
       if (v && v.id) useVehicleStore.getState().setVehicle(v);
     }
   } catch {}
+  useVehicleStore.getState().hydrate();
 }
 
 // ---------- Lightweight session store (hydrated from /api/auth/me) ----------

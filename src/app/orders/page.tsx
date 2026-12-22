@@ -2,11 +2,12 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Package, ChevronRight } from "lucide-react";
+import { Package, ChevronRight, Truck } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 import { formatINR, formatDate, parseImages } from "@/lib/format";
 import { PartImg } from "@/components/product/part-img";
 import { useSession } from "@/lib/store";
+import { stashEtaDate } from "@/lib/order-stash";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StatusBadge } from "@/components/product/status-badge";
@@ -104,6 +105,12 @@ export default function OrdersPage() {
                   <p className="mt-0.5 text-[11px] text-muted-foreground">
                     {t("orders.placedOn")} {formatDate(o.createdAt)} · {t("orders.paymentMethod")}: {o.paymentMethod}
                   </p>
+                  {["PLACED", "CONFIRMED", "PACKED", "SHIPPED"].includes(o.status) && (
+                    <p className="mt-0.5 text-[11px] font-bold text-fk-green">
+                      <Truck className="mr-1 inline h-3 w-3" aria-hidden />
+                      {t("orders.arriving", { d: stashEtaDate(o.createdAt) })}
+                    </p>
+                  )}
                   <p className="mt-0.5 text-sm font-bold">{formatINR(o.total)}</p>
                 </div>
                 <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />

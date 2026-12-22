@@ -56,6 +56,7 @@ export async function GET(req: NextRequest) {
           category: { select: { slug: true, name: true, nameHi: true, nameGu: true } },
           retailer: { select: { id: true, businessName: true, city: true } },
           vehicles: { include: { vehicle: { select: { id: true, brand: true, model: true, type: true, key: true } } } },
+          reviews: { select: { rating: true } },
         },
       }),
       db.product.count({ where }),
@@ -83,6 +84,10 @@ export async function GET(req: NextRequest) {
         category: p.category,
         retailer: p.retailer,
         vehicles: p.vehicles.map((pv) => pv.vehicle),
+        rating: p.reviews.length
+          ? Math.round((p.reviews.reduce((s, r) => s + r.rating, 0) / p.reviews.length) * 10) / 10
+          : null,
+        ratingCount: p.reviews.length,
       })),
       total: deals ? products.length : totalCount,
       page,
