@@ -11,9 +11,10 @@ import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
+import { stashFromApi, writeStash, buildMinimalOrder, type StashAddress } from "@/lib/order-stash";
 
 type Address = { id: string; name: string; phone: string; pincode: string; line: string; city: string; state: string; isDefault: boolean };
-type CartData = { items: { product: { id: string; name: string; price: number; images: string; retailer?: { businessName: string } | null } }[]; itemsTotal: number; deliveryFee: number } | null;
+type CartData = { items: { qty: number; product: { id: string; name: string; price: number; images: string; retailer?: { businessName: string } | null } }[]; itemsTotal: number; deliveryFee: number } | null;
 type CouponRow = { code: string; title: string; type: string; value: number; minOrder: number };
 type Applied = { code: string; discount: number; freeShip: boolean } | null;
 
@@ -125,11 +126,18 @@ function CheckoutInner() {
   const doPlace = async (method: "COD" | "UPI" | "CARD" | "NETBANKING") => {
     setPlacing(true);
     try {
+      // Send the full address snapshot along with the id — a fresh lambda
+      // instance may not have a just-added Address row in its DB copy.
+      const selAddr = addresses.find((a) => a.id === selected);
+      const addrSnapshot: StashAddress | null = selAddr
+        ? { name: selAddr.name, phone: selAddr.phone, pincode: selAddr.pincode, line: selAddr.line, city: selAddr.city, state: selAddr.state }
+        : null;
       const res = await fetch("/api/orders", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           addressId: selected,
+          address: addrSnapshot,
           paymentMethod: method,
           couponCode: applied?.code,
           useCoins: useCoins && coinsMax > 0,
@@ -138,11 +146,11 @@ function CheckoutInner() {
       const data = await res.json();
       if (data.ok) {
         refresh();
+        stashPlacedOrder(String(data.orderId), String(data.code), method, addrSnapshot);
         if (data.needsPayment) {
           router.push(`/pay/${data.orderId}`);
         } else {
           setPlaced({ id: data.orderId, code: data.code });
-          stashOrder(data.orderId);
         }
       } else {
         import("sonner").then(({ toast }) => toast.error(t("common.error")));
@@ -152,27 +160,39 @@ function CheckoutInner() {
     }
   };
 
-  // Serverless-safe stash: cache the order so detail/list still render if a
-  // later request lands on a fresh instance.
-  const stashOrder = (orderId: string) => {
-    fetch(`/api/orders/${orderId}`, { cache: "no-store" })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => {
-        if (!d?.order) return;
-        try {
-          const keys: string[] = [];
-          for (let i = 0; i < localStorage.length; i++) {
-            const k = localStorage.key(i);
-            if (k?.startsWith("karma:order:")) keys.push(k);
-          }
-          keys.sort();
-          while (keys.length >= 5) localStorage.removeItem(keys.shift()!);
-          localStorage.setItem(`karma:order:${orderId}`, JSON.stringify(d));
-        } catch {
-          /* storage full/unavailable — non-critical */
-        }
-      })
-      .catch(() => {});
+  // Serverless-safe stash: mirror the order into localStorage so detail /
+  // list / pay / track / invoice still work if a later request lands on a
+  // fresh instance whose DB only has the seed snapshot.
+  const stashPlacedOrder = (
+    orderId: string,
+    code: string,
+    method: string,
+    addr: StashAddress | null,
+  ) => {
+    const minimal = buildMinimalOrder({
+      id: orderId,
+      code,
+      userId: me?.id ?? "",
+      paymentMethod: method,
+      address: addr,
+      items: (cart?.items ?? []).map((i) => ({
+        id: i.product.id,
+        name: i.product.name,
+        image: i.product.images,
+        price: i.product.price,
+        qty: i.qty || 1,
+      })),
+      itemsTotal,
+      deliveryFee,
+      discount: couponDiscountVal,
+      freeShip,
+      couponCode: applied?.code ?? null,
+      coinsUsed,
+    });
+    // Write the client-built copy synchronously so it exists before the
+    // redirect, then try to upgrade it with the authoritative API copy.
+    writeStash(minimal);
+    stashFromApi(orderId, minimal);
   };
 
   if (placed) {

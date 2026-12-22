@@ -6,6 +6,7 @@ import { useI18n } from "@/lib/i18n";
 import { formatINR, formatDate } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { readStash } from "@/lib/order-stash";
 
 type InvOrder = {
   id: string;
@@ -34,10 +35,17 @@ export default function InvoicePage({ params }: { params: Promise<{ id: string }
   const [missing, setMissing] = useState(false);
 
   useEffect(() => {
+    // Serverless-safe: fall back to the client stash when the DB row is on
+    // another lambda instance (API 404).
+    const fromStash = () => {
+      const s = readStash(id);
+      if (s) setOrder(s as InvOrder);
+      else setMissing(true);
+    };
     fetch(`/api/orders/${id}`, { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : Promise.reject()))
-      .then((d) => (d?.order ? setOrder(d.order) : setMissing(true)))
-      .catch(() => setMissing(true));
+      .then((d) => (d?.order ? setOrder(d.order) : fromStash()))
+      .catch(fromStash);
   }, [id]);
 
   if (missing) {

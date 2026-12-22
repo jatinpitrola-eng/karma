@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { StatusBadge, OrderTimeline } from "@/components/product/status-badge";
 import { TrackProgress } from "@/components/product/track-progress";
 import { formatDate } from "@/lib/format";
+import { findStashByCode, STASH_COURIER, stashEtaDate } from "@/lib/order-stash";
 
 type TrackResult = {
   code: string;
@@ -32,13 +33,34 @@ export default function TrackPage() {
     setBusy(true);
     setNotFound(false);
     setResult(null);
+    const fromStash = () => {
+      // Serverless-safe: a just-placed order may be invisible to /api/track
+      // (fresh instance) — synthesise the same result from the local stash.
+      const s = findStashByCode(q);
+      if (!s) return false;
+      setResult({
+        code: s.code,
+        status: s.status,
+        placedAt: s.createdAt,
+        eta: stashEtaDate(s.createdAt),
+        itemCount: (s.items ?? []).reduce((n, i) => n + i.qty, 0),
+        city: s.address?.city ?? "",
+        courier: {
+          name: STASH_COURIER.name,
+          partner: STASH_COURIER.partner,
+          trackingId: STASH_COURIER.trackingIdFor(s.code),
+        },
+        events: (s.events ?? []).map((e) => ({ status: e.status, at: e.createdAt })),
+      });
+      return true;
+    };
     try {
       const res = await fetch(`/api/track?code=${encodeURIComponent(q)}`, { cache: "no-store" });
       const d = await res.json();
       if (d?.found) setResult(d.order);
-      else setNotFound(true);
+      else if (!fromStash()) setNotFound(true);
     } catch {
-      setNotFound(true);
+      if (!fromStash()) setNotFound(true);
     } finally {
       setBusy(false);
     }

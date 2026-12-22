@@ -36,7 +36,7 @@ export default function CartPage() {
   const vehicle = useVehicleStore((s) => s.vehicle);
   const [cart, setCart] = useState<CartData>(null);
   const [coupon, setCoupon] = useState("");
-  const [couponOk, setCouponOk] = useState<string | null>(null);
+  const [couponOk, setCouponOk] = useState<{ code: string; discount: number; freeShip: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
@@ -85,7 +85,7 @@ export default function CartPage() {
       });
       const data = await res.json();
       if (data.ok) {
-        setCouponOk(data.code);
+        setCouponOk({ code: data.code, discount: data.discount ?? 0, freeShip: !!data.freeShip });
         sessionStorage.setItem("pk_coupon", data.code);
         import("sonner").then(({ toast }) => toast.success(t("cart.couponApplied", { code: data.code })));
       } else {
@@ -118,8 +118,10 @@ export default function CartPage() {
     );
   }
 
-  const discount = couponOk === "DEMO10" ? Math.round(cart.itemsTotal * 0.1) : 0;
-  const total = cart.itemsTotal + cart.deliveryFee - discount;
+  const couponFreeShip = !!couponOk?.freeShip;
+  const deliveryFee = couponFreeShip ? 0 : cart.deliveryFee;
+  const discount = couponOk?.discount ?? 0;
+  const total = cart.itemsTotal + deliveryFee - discount;
   const mrpTotal = cart.items.reduce((s, it) => s + it.product.mrp * it.qty, 0);
 
   return (
@@ -202,7 +204,7 @@ export default function CartPage() {
                 {t("cart.couponApply")}
               </Button>
             </div>
-            {couponOk && <p className="mt-2 text-xs font-bold text-fk-green">{t("cart.couponApplied", { code: couponOk })}</p>}
+            {couponOk && <p className="mt-2 text-xs font-bold text-fk-green">{t("cart.couponApplied", { code: couponOk.code })}</p>}
           </div>
 
           {/* Price Details — Flipkart layout */}
@@ -219,16 +221,16 @@ export default function CartPage() {
                 <span className="text-fk-text">{t("cart.discount")}</span>
                 <span className="font-medium text-fk-green">− {formatINR(mrpTotal - cart.itemsTotal)}</span>
               </div>
-              {discount > 0 && (
+              {couponOk && (discount > 0 || couponFreeShip) && (
                 <div className="flex justify-between">
-                  <span className="text-fk-text">{t("cart.coupon")} ({couponOk})</span>
-                  <span className="font-medium text-fk-green">− {formatINR(discount)}</span>
+                  <span className="text-fk-text">{t("cart.coupon")} ({couponOk.code})</span>
+                  <span className="font-medium text-fk-green">{discount > 0 ? `− ${formatINR(discount)}` : t("common.free")}</span>
                 </div>
               )}
               <div className="flex justify-between">
                 <span className="text-fk-text">{t("cart.deliveryFee")}</span>
-                <span className={`font-medium ${cart.deliveryFee === 0 ? "font-bold text-fk-green" : "text-fk-text"}`}>
-                  {cart.deliveryFee === 0 ? t("common.free") : formatINR(cart.deliveryFee)}
+                <span className={`font-medium ${deliveryFee === 0 ? "font-bold text-fk-green" : "text-fk-text"}`}>
+                  {deliveryFee === 0 ? t("common.free") : formatINR(deliveryFee)}
                 </span>
               </div>
               <p className="text-[11px] text-fk-muted">{t("cart.deliveryNote")}</p>

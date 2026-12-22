@@ -130,7 +130,7 @@ export default function ProductPage({ params }: { params: Promise<{ id: string }
         await refresh();
         setAdded(true);
         import("sonner").then(({ toast }) => toast.success(t("product.addedToCart")));
-        if (goCart) router.push("/cart");
+        if (goCart) router.push("/checkout");
       }
     } finally {
       setAdding(false);

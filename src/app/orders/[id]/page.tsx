@@ -53,6 +53,8 @@ export default function OrderDetailPage({ params }: { params: Promise<{ id: stri
       .then(async (r) => {
         if (!r.ok) throw new Error();
         const d = await r.json();
+        // also treat a null order (fresh instance) as a miss
+        if (!d?.order) throw new Error();
         setOrder(d.order);
       })
       .catch(() => {
