@@ -177,6 +177,7 @@ function CheckoutInner() {
       address: addr,
       items: (cart?.items ?? []).map((i) => ({
         id: i.product.id,
+        productId: i.product.id,
         name: i.product.name,
         image: i.product.images,
         price: i.product.price,

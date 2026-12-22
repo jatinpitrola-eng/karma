@@ -6,7 +6,7 @@
 // working even when the DB row is out of reach.
 
 export type StashEvent = { id: string; status: string; createdAt: string; note?: string };
-export type StashItem = { id: string; name: string; image: string; price: number; qty: number; mrp?: number; storeName?: string | null };
+export type StashItem = { id: string; productId?: string | null; name: string; image: string; price: number; qty: number; mrp?: number; storeName?: string | null };
 export type StashAddress = { name: string; phone: string; pincode: string; line: string; city: string; state?: string };
 export type StashOrder = {
   id: string;

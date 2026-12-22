@@ -49,6 +49,7 @@ export default function OrderDetailPage({ params }: { params: Promise<{ id: stri
   const [retExisting, setRetExisting] = useState<{ id: string; status: string; type: string } | null>(null);
   const [retBusy, setRetBusy] = useState(false);
   const [reBusy, setReBusy] = useState(false);
+  const [fromStash, setFromStash] = useState(false);
 
   // Order Again — put every line item back into the cart (skips unresolvable items)
   const reorder = async () => {
@@ -57,12 +58,14 @@ export default function OrderDetailPage({ params }: { params: Promise<{ id: stri
     let ok = 0;
     try {
       for (const it of order.items) {
-        if (!it.productId) continue;
+        // API items carry productId; stash-built items keep the product id in `id`
+        const pid = it.productId ?? (fromStash ? it.id : null);
+        if (!pid) continue;
         try {
           const res = await fetch("/api/cart", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ productId: it.productId, qty: it.qty }),
+            body: JSON.stringify({ productId: pid, qty: it.qty }),
           });
           if (res.ok) ok += 1;
         } catch {}
@@ -99,6 +102,7 @@ export default function OrderDetailPage({ params }: { params: Promise<{ id: stri
           const d = c ? JSON.parse(c) : null;
           if (d?.order) {
             setOrder(d.order);
+            setFromStash(true);
             return;
           }
         } catch {
