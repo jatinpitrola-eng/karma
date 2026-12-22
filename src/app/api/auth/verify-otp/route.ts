@@ -35,7 +35,7 @@ export async function POST(req: NextRequest) {
 
     const res = NextResponse.json({
       ok: true,
-      user: { id: user.id, phone: user.phone, name: user.name, role: user.role },
+      user: { id: user.id, phone: user.phone, name: user.name, role: user.role, coins: user.coins },
     });
     res.cookies.set(SESSION_COOKIE, token, {
       httpOnly: true,
