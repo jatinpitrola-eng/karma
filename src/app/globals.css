@@ -46,14 +46,14 @@
   /* Flipkart exact brand tokens */
   --color-fk-blue: #2874f0;
   --color-fk-blue-dark: #1a5cbe;
-  --color-fk-bg: #f1f3f6;
+  --color-fk-bg: var(--fk-bg);
   --color-fk-yellow: #ffe11b;
   --color-fk-orange: #ff9f00;
   --color-fk-coral: #fb641b;
   --color-fk-green: #388e3c;
-  --color-fk-text: #212121;
-  --color-fk-muted: #878787;
-  --color-fk-border: #e0e0e0;
+  --color-fk-text: var(--fk-text);
+  --color-fk-muted: var(--fk-muted);
+  --color-fk-border: var(--fk-border);
 }
 
 /* KARMA design system — FLIPKART EXACT (#2874F0 blue / #F1F3F6 bg / yellow #FFE11B accents) */
@@ -92,6 +92,10 @@
   --sidebar-border: #e0e0e0;
   --sidebar-ring: #2874f0;
   --footer-bg: #f1f3f6;
+  --fk-text: #212121;
+  --fk-muted: #878787;
+  --fk-bg: #f1f3f6;
+  --fk-border: #e0e0e0;
 }
 
 .dark {
@@ -127,6 +131,22 @@
   --sidebar-accent-foreground: #9cc0ff;
   --sidebar-border: #232733;
   --sidebar-ring: #2874f0;
+  --footer-bg: #12151b;
+  --fk-text: #f1f3f6;
+  --fk-muted: #9aa0aa;
+  --fk-bg: #0f1115;
+  --fk-border: #232733;
+}
+
+/* Dark surfaces for the white-glass chrome */
+.dark .fk-glass-bottomnav,
+.dark .fk-glass-actionbar {
+  background: rgba(23, 26, 33, 0.88);
+  border-top-color: rgba(255, 255, 255, 0.08);
+}
+.dark .fk-glass-header {
+  background: rgba(21, 52, 108, 0.82);
+  border-bottom-color: rgba(255, 255, 255, 0.1);
 }
 
 @layer base {

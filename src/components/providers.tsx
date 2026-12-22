@@ -2,6 +2,8 @@
 import { useEffect } from "react";
 import { hydrateVehicle, useSession } from "@/lib/store";
 import { useWishlist, useRecent } from "@/lib/wishlist";
+import { useCompare } from "@/lib/compare";
+import { useTheme } from "@/lib/theme";
 import { I18nProvider } from "@/lib/i18n";
 import { NotificationEngine } from "@/components/notifications/notification-engine";
 import { Toaster } from "sonner";
@@ -10,7 +12,9 @@ function SessionBootstrap({ children }: { children: React.ReactNode }) {
   const refresh = useSession((s) => s.refresh);
   useEffect(() => {
     hydrateVehicle();
+    useTheme.getState().hydrate();
     useWishlist.getState().hydrate();
+    useCompare.getState().hydrate();
     useRecent.getState().hydrate();
     refresh();
     // register service worker

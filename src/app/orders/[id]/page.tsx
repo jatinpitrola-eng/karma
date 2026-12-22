@@ -2,9 +2,10 @@
 import { use, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronLeft, MapPin, Ban, Truck, Coins, Printer, Undo2, Wallet } from "lucide-react";
+import { ChevronLeft, MapPin, Ban, Truck, Coins, Printer, Undo2, Wallet, RefreshCcw } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 import { formatINR, formatDate, parseImages } from "@/lib/format";
+import { useSession } from "@/lib/store";
 import { PartImg } from "@/components/product/part-img";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -31,7 +32,7 @@ type Order = {
   paymentRef?: string | null;
   createdAt: string;
   address: { name: string; phone: string; pincode: string; line: string; city: string; state?: string } | null;
-  items: { id: string; name: string; image: string; price: number; qty: number; storeName?: string | null }[];
+  items: { id: string; productId?: string | null; name: string; image: string; price: number; qty: number; storeName?: string | null }[];
   events: { id: string; status: string; createdAt: string }[];
 };
 
@@ -47,6 +48,39 @@ export default function OrderDetailPage({ params }: { params: Promise<{ id: stri
   const [retReason, setRetReason] = useState("");
   const [retExisting, setRetExisting] = useState<{ id: string; status: string; type: string } | null>(null);
   const [retBusy, setRetBusy] = useState(false);
+  const [reBusy, setReBusy] = useState(false);
+
+  // Order Again — put every line item back into the cart (skips unresolvable items)
+  const reorder = async () => {
+    if (!order) return;
+    setReBusy(true);
+    let ok = 0;
+    try {
+      for (const it of order.items) {
+        if (!it.productId) continue;
+        try {
+          const res = await fetch("/api/cart", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ productId: it.productId, qty: it.qty }),
+          });
+          if (res.ok) ok += 1;
+        } catch {}
+      }
+      const { toast } = await import("sonner");
+      if (ok === 0) {
+        toast.error(t("orders.reorderNone"));
+        return;
+      }
+      toast.success(
+        ok === order.items.length ? t("orders.reorderDone") : t("orders.reorderPartial", { ok, n: order.items.length }),
+      );
+      useSession.getState().refresh();
+      router.push("/cart");
+    } finally {
+      setReBusy(false);
+    }
+  };
 
   const load = useCallback(() => {
     fetch(`/api/orders/${id}`, { cache: "no-store" })
@@ -223,6 +257,16 @@ export default function OrderDetailPage({ params }: { params: Promise<{ id: stri
             onClick={() => router.push(`/pay/${order.id}`)}
           >
             <Wallet className="h-4 w-4" /> {t("pay.payNowTitle")}
+          </Button>
+        )}
+        {order.status !== "CANCELLED" && (
+          <Button
+            variant="outline"
+            className="col-span-2 h-11 gap-1.5 font-bold text-fk-blue hover:bg-accent"
+            disabled={reBusy}
+            onClick={reorder}
+          >
+            <RefreshCcw className={cn("h-4 w-4", reBusy && "animate-spin")} /> {t("orders.reorder")}
           </Button>
         )}
         <Button variant="outline" className="h-11 gap-1.5 font-bold" onClick={() => router.push(`/orders/${order.id}/invoice`)}>

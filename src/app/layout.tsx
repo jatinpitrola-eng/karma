@@ -44,6 +44,12 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         className={`antialiased bg-background text-foreground ${inter.variable} ${devanagari.variable} ${gujarati.variable}`}
         style={{ fontFamily: "var(--font-inter), var(--font-devanagari), var(--font-gujarati), system-ui, -apple-system, sans-serif" }}
       >
+        {/* Pre-paint dark mode: apply the saved class before first paint (no flash) */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: "try{if(localStorage.getItem('pk_theme')==='dark')document.documentElement.classList.add('dark')}catch(e){}",
+          }}
+        />
         <Providers>
           <AppShell>{children}</AppShell>
           <SplashScreen />

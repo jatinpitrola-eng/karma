@@ -6,6 +6,7 @@ import { useI18n } from "@/lib/i18n";
 import { useVehicleStore } from "@/lib/store";
 import { PartImg } from "@/components/product/part-img";
 import { WishlistHeart } from "@/components/product/wishlist-heart";
+import { CompareToggle } from "@/components/product/compare-toggle";
 
 export type ProductCardData = {
   id: string;
@@ -46,6 +47,20 @@ export function ProductCard({ p }: { p: ProductCardData }) {
         ) : null}
         <span className="absolute right-2 top-2">
           <WishlistHeart
+            product={{
+              id: p.id,
+              slug: p.slug,
+              name: p.name,
+              price: p.price,
+              mrp: p.mrp,
+              stock: p.stock,
+              images: p.images,
+              retailerName: p.retailer?.businessName ?? null,
+            }}
+          />
+        </span>
+        <span className="absolute bottom-2 right-2">
+          <CompareToggle
             product={{
               id: p.id,
               slug: p.slug,

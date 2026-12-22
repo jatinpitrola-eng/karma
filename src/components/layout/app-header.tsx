@@ -2,10 +2,11 @@
 import { useEffect, useRef, useState, useCallback } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Search, ShoppingCart, ChevronDown, Globe, Zap, User, Bike, Car } from "lucide-react";
+import { Search, ShoppingCart, ChevronDown, Globe, Zap, User, Bike, Car, Moon, Sun } from "lucide-react";
 import { useI18n, LANGS, type Lang } from "@/lib/i18n";
 import { formatINR, parseImages, PART_PLACEHOLDER } from "@/lib/format";
 import { useSession } from "@/lib/store";
+import { useTheme } from "@/lib/theme";
 import { NotificationBell } from "@/components/notifications/bell";
 import { PartImg } from "@/components/product/part-img";
 
@@ -17,6 +18,7 @@ export function AppHeader() {
   const { t, lang, setLang } = useI18n();
   const router = useRouter();
   const cartCount = useSession((s) => s.cartCount);
+  const dark = useTheme((s) => s.dark);
   const [q, setQ] = useState("");
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
   const [showSug, setShowSug] = useState(false);
@@ -122,6 +124,15 @@ export function AppHeader() {
             </div>
 
             <NotificationBell />
+
+            {/* Dark mode toggle */}
+            <button
+              onClick={() => useTheme.getState().toggle()}
+              aria-label={dark ? t("theme.light") : t("theme.dark")}
+              className="grid h-9 w-9 place-items-center rounded-md text-white hover:bg-white/10"
+            >
+              {dark ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
+            </button>
 
             <Link
               href="/cart"

@@ -587,6 +587,33 @@ export const en = {
   "admin.auditEmpty": "No admin actions recorded yet.",
   "admin.pendingPayments": "Pending Payments",
 
+
+  "theme.dark": "Switch to dark mode",
+  "theme.light": "Switch to light mode",
+  "compare.title": "Compare Parts",
+  "compare.empty": "Nothing to compare yet",
+  "compare.emptySub": "Tap the ⇄ on any part to add it here (up to 4)",
+  "compare.explore": "Explore Parts",
+  "compare.toggle": "Add to compare",
+  "compare.added": "Added to compare ({n}/4)",
+  "compare.removed": "Removed from compare",
+  "compare.full": "You can compare up to 4 parts",
+  "compare.clear": "Clear all",
+  "compare.remove": "Remove",
+  "compare.partNumber": "Part number",
+  "compare.category": "Category",
+  "compare.store": "Store",
+  "compare.fits": "Fits vehicles",
+  "compare.stock": "Availability",
+  "compare.inStock": "In stock",
+  "compare.addToCart": "Add to Cart",
+  "compare.loginNeeded": "Log in to add to cart",
+  "orders.reorder": "Order Again",
+  "orders.reorderDone": "All items added back to your cart",
+  "orders.reorderPartial": "{ok} of {n} items added to your cart",
+  "orders.reorderNone": "These items are no longer available",
+  "product.linkCopied": "Link copied",
+
 };
 
 export type Dict = typeof en;

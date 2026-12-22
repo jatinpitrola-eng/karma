@@ -15,6 +15,7 @@ import { PartImg } from "@/components/product/part-img";
 import { ProductCard, type ProductCardData } from "@/components/product/product-card";
 import { ProductReviews, type ReviewStats } from "@/components/product/reviews";
 import { WishlistHeart } from "@/components/product/wishlist-heart";
+import { CompareToggle } from "@/components/product/compare-toggle";
 
 type Product = {
   id: string;
@@ -137,6 +138,22 @@ export default function ProductPage({ params }: { params: Promise<{ id: string }
     }
   };
 
+  // Share this product via the native sheet (fallback: copy link)
+  const shareProduct = async () => {
+    const url = `${window.location.origin}/product/${p.slug}`;
+    const data = { title: p.name, text: `${p.name} — KARMA`, url };
+    try {
+      if (navigator.share) {
+        await navigator.share(data);
+        return;
+      }
+      await navigator.clipboard.writeText(url);
+      import("sonner").then(({ toast }) => toast.success(t("product.linkCopied")));
+    } catch {
+      /* user dismissed the share sheet */
+    }
+  };
+
   const onGalleryScroll = () => {
     const el = galleryRef.current;
     if (!el) return;
@@ -177,7 +194,26 @@ export default function ProductPage({ params }: { params: Promise<{ id: string }
             }}
           />
         </span>
-        <button aria-label="Share" className="absolute right-3 top-14 grid h-9 w-9 place-items-center rounded-full bg-white/85 shadow-fk">
+        <span className="absolute right-3 top-[6.25rem]">
+          <CompareToggle
+            floating
+            product={{
+              id: p.id,
+              slug: p.slug,
+              name: p.name,
+              price: p.price,
+              mrp: p.mrp,
+              stock: p.stock,
+              images: p.images,
+              retailerName: p.retailer?.businessName ?? null,
+            }}
+          />
+        </span>
+        <button
+          aria-label="Share"
+          className="absolute right-3 top-14 grid h-9 w-9 place-items-center rounded-full bg-white/85 shadow-fk"
+          onClick={shareProduct}
+        >
           <Share2 className="h-4 w-4 text-fk-muted" />
         </button>
         <div className="absolute inset-x-0 bottom-3 flex justify-center gap-1.5">
