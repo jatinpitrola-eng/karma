@@ -12,6 +12,7 @@ A multi-role auto-parts marketplace PWA (buyers · retailers · admin) built wit
 - **Admin console** (secret `/admin`) — approvals, all orders with delivery addresses, products, retailers, customers, low-stock alerts, ₹-formatted revenue
 - **PWA** — installable (192/512/maskable icons + manifest), offline shell, service worker (`karma-v5`, never caches `/api/*`), app-open medallion splash loader
 - **Trilingual** — English / हिन्दी / ગુજરાતી (100% pure dictionaries, localStorage persisted)
+- **v4.2 — 15 new features** — real review ratings on every card + Top Rated rail, PDP EMI line / stock scarcity bar / price-drop alerts (with drop watcher), Save for later, FREE-delivery progress bar, order ETA on the list, Quick Order (bulk page for garages), Install App button, seller 7-day revenue chart, admin orders CSV export, multi-vehicle Garage, voice search (mic → ASR → search), `/` to focus search
 - **v4.1** — dark mode (header toggle, full dark palette, no-flash script), Compare Parts (⇄ up to 4, side-by-side `/compare` with fitment + specs), Order Again (one-tap reorder → cart, works offline from the local order stash), wired PDP share (native sheet / copy link)
 - **Retailer visibility rule** — the store name renders on *every* surface a product appears (cards, product page, cart, checkout, orders) in all 3 languages
 
