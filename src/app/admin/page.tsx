@@ -108,7 +108,11 @@ export default function AdminPage() {
           .catch(() => {});
       if (which === "dashboard") get("/api/admin/stats", (d) => setStats((d as { stats: Record<string, number> }).stats));
       if (which === "approvals" || which === "parties") get("/api/admin/retailers", (d) => setRetailers((d as { retailers: AdminRetailer[] }).retailers));
-      if (which === "products") get("/api/admin/products", (d) => setProducts((d as { products: AdminProduct[] }).products));
+      if (which === "products") {
+        get("/api/admin/products", (d) => setProducts((d as { products: AdminProduct[] }).products));
+        // parties power the "Party (Seller)" dropdown in Add Product — load them here too
+        get("/api/admin/retailers", (d) => setRetailers((d as { retailers: AdminRetailer[] }).retailers));
+      }
       if (which === "orders") get("/api/admin/orders", (d) => setOrders((d as { orders: AdminOrder[] }).orders));
       if (which === "customers") get("/api/admin/customers", (d) => setCustomers((d as { customers: AdminCustomer[] }).customers));
       if (which === "lowstock") get("/api/admin/low-stock", (d) => setLowStock((d as { products: AdminProduct[] }).products));
